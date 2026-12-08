@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Roles {
+  SUPER_ADMIN
+  ADMIN
+  TENANT
+}
+
+model Role {
+  id        Int      @id
+  name      Roles
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("role")
+}
+
+model Permissions {
+  id        Int      @id
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("permissions")
+}
+
+model RolePermissions {
+  id            Int      @id
+  role_id       Int
+  permission_id Int
+  code      String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("role_permissions")
+}
+
+model user {
+  id        Int    @id
+  name      String
+  email     String
+  mobile_no Int
+  password  String
+  role_id   Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("user")
+}
+
+model Room {
+  id             Int      @id
+  user_id        Int // owner id
+  main_tenant_id Int
+  rent_price     Decimal
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("room")
+}
+
+model Tenant {
+  id                 Int      @id
+  user_id            Int
+  room_id            Int
+  rent               Decimal
+  advance            Decimal
+  aadhaar_no         Int?
+  aadhaar_address    String?
+  room_owner_user_id Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("tenant")
+}
+
+model RentPayment {
+  id        Int      @id
+  tenant_id Int
+  room_id   Int
+  rent      Decimal
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("rent_payment")
+}
+
+
