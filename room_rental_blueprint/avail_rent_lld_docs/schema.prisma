@@ -1,0 +1,631 @@
+// Avail Rent — reviewed schema (PostgreSQL, Prisma 7-style prisma-client generator)
+// Prisma schema enforces FKs, uniqueness and indexes. See constraints.sql for PostgreSQL-only rules.
+// All IDs are UUID, all owner-scoped relationships must be authorized in the service layer.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Roles {
+  SUPER_ADMIN
+  OWNER
+  TENANT
+}
+
+enum RecordState {
+  ACTIVE
+  ARCHIVED
+}
+
+enum PlanTier {
+  FREE
+  PAID
+}
+
+enum SubscriptionState {
+  SCHEDULED
+  TRIAL
+  ACTIVE
+  GRACE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  OTHER
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  VOID
+}
+
+enum InvoiceItemType {
+  RENT
+  ELECTRICITY
+  WATER
+  LATE_FEE
+  OTHER
+}
+
+enum DepositTransactionType {
+  RECEIVED
+  DEDUCTION
+  RENT_ADJUSTMENT
+  REFUND
+}
+
+enum DepositStatus {
+  HELD
+  PARTIALLY_SETTLED
+  SETTLED
+}
+
+enum UtilityType {
+  ELECTRICITY
+  WATER
+}
+
+enum UtilityBillingMode {
+  DISABLED
+  METERED
+  FIXED
+  MANUAL
+}
+
+enum SubscriptionPaymentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum BillingInterval {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum TenancyStatus {
+  ACTIVE
+  CHECKED_OUT
+  CANCELLED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  VIEW
+  APPROVE
+  REJECT
+  REVERSE
+  LOGIN
+  LOGOUT
+}
+
+model User {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  email       String?   @unique
+  mobile_no   String    @unique
+  password    String    // password hash, never plaintext
+  role        Roles
+  address     String?
+  dateOfBirth DateTime? @db.Date
+  birthYear   Int?
+  gender      String?
+
+  userRoleAssignments  UserRoleAssignment[]
+  ownedProperties      Property[]             @relation("PropertyOwner")
+  ownedRooms           Room[]                 @relation("RoomOwner")
+  ownedTenants         Tenant[]               @relation("TenantOwner")
+  primaryTenantProfile Tenant?                @relation("TenantLogin")
+  subscriptions        Subscription[]         @relation("SubscriptionOwner")
+  subscriptionPayments SubscriptionPayment[] @relation("SubscriptionPaymentOwner")
+  verifiedPayments     SubscriptionPayment[] @relation("PaymentVerifier")
+  recordedReadings     MeterReading[]         @relation("ReadingRecorder")
+  ownedReadings        MeterReading[]         @relation("ReadingOwner")
+  ownedRates           PropertyElectricityRate[] @relation("RateOwner")
+  ownedTransfers       RoomTransfer[]         @relation("TransferOwner")
+  processedCheckouts   TenancyCheckout[]      @relation("CheckoutProcessor")
+  auditEvents          AuditLog[]             @relation("AuditActor")
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@map("user")
+}
+
+model AccessRole {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String
+  accountRole Roles
+  isSystem    Boolean @default(false)
+  isActive    Boolean @default(true)
+  description String?
+
+  permissions RolePermission[]
+  assignments UserRoleAssignment[]
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([accountRole, name])
+  @@map("role")
+}
+
+model Permission {
+  id        String @id @default(uuid()) @db.Uuid
+  name      String
+  code      String @unique
+  module    String
+  roles     RolePermission[]
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+  role        AccessRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission  Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  // Composite primary key: one permission can only be assigned once to each role.
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model UserRoleAssignment {
+  userId    String @db.Uuid
+  roleId    String @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role      AccessRole @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_role_assignment")
+}
+
+model Plan {
+  id              String @id @default(uuid()) @db.Uuid
+  code            String @unique
+  name            String
+  tier            PlanTier
+  billingInterval BillingInterval?
+  price           Decimal? @db.Decimal(14, 2)
+  propertyLimit   Int?
+  roomLimit       Int?
+  trialDays       Int @default(0)
+  graceDays       Int @default(0)
+  isActive        Boolean @default(true)
+  subscriptions   Subscription[]
+  requestedPayments SubscriptionPayment[] @relation("RequestedPlan")
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  @@map("plan")
+}
+
+model Subscription {
+  id                    String @id @default(uuid()) @db.Uuid
+  ownerId               String @db.Uuid
+  planId                String @db.Uuid
+  state                 SubscriptionState @default(SCHEDULED)
+  startsAt              DateTime @db.Timestamptz(3)
+  endsAt                DateTime? @db.Timestamptz(3)
+  trialEndsAt           DateTime? @db.Timestamptz(3)
+  graceEndsAt           DateTime? @db.Timestamptz(3)
+  priceSnapshot         Decimal? @db.Decimal(14, 2)
+  propertyLimitSnapshot Int?
+  roomLimitSnapshot     Int?
+  owner                 User @relation("SubscriptionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  plan                  Plan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments              SubscriptionPayment[]
+  createdAt             DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
+  @@index([ownerId, state])
+  @@index([planId])
+  @@map("subscription")
+}
+
+model SubscriptionPayment {
+  id              String @id @default(uuid()) @db.Uuid
+  ownerId         String @db.Uuid
+  requestedPlanId String @db.Uuid
+  subscriptionId  String? @db.Uuid
+  amount          Decimal @db.Decimal(14, 2)
+  paidOn          DateTime @db.Date
+  method          PaymentMethod
+  reference       String?
+  status          SubscriptionPaymentStatus @default(PENDING)
+  verifiedById    String? @db.Uuid
+  verifiedAt      DateTime? @db.Timestamptz(3)
+  rejectionReason String?
+  owner           User @relation("SubscriptionPaymentOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  requestedPlan   Plan @relation("RequestedPlan", fields: [requestedPlanId], references: [id], onDelete: Restrict)
+  subscription    Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  verifier        User? @relation("PaymentVerifier", fields: [verifiedById], references: [id], onDelete: Restrict)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  @@index([ownerId, status])
+  @@index([requestedPlanId])
+  @@index([subscriptionId])
+  @@index([verifiedById])
+  @@map("subscription_payment")
+}
+
+model Property {
+  id           String @id @default(uuid()) @db.Uuid
+  owner_id     String @db.Uuid
+  name         String
+  address      String?
+  addressLine1 String
+  addressLine2 String?
+  city         String?
+  state        String?
+  postalCode   String?
+  recordState  RecordState @default(ACTIVE)
+  owner        User @relation("PropertyOwner", fields: [owner_id], references: [id], onDelete: Restrict)
+  rooms        Room[]
+  rates        PropertyElectricityRate[]
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  // Composite unique enables same-owner FK from Room and PropertyElectricityRate.
+  @@unique([id, owner_id])
+  @@index([owner_id, recordState])
+  @@map("property")
+}
+
+model Room {
+  id               String @id @default(uuid()) @db.Uuid
+  owner_id         String @db.Uuid
+  property_id      String @db.Uuid
+  number           String
+  floor            String?
+  maxResidents     Int?
+  asked_rent       Decimal? @db.Decimal(14, 2)
+  image_of_room    String?
+  isAc             Boolean @default(false)
+  attachedBathroom Boolean @default(false)
+  isFurnished      Boolean @default(false)
+  recordState      RecordState @default(ACTIVE)
+  owner            User @relation("RoomOwner", fields: [owner_id], references: [id], onDelete: Restrict)
+  property         Property @relation(fields: [property_id, owner_id], references: [id, owner_id], onDelete: Restrict)
+  transfersFrom    RoomTransfer[] @relation("TransferFrom")
+  transfersTo      RoomTransfer[] @relation("TransferTo")
+  occupancies      Occupancy[]
+  readings         MeterReading[]
+  utilityConfigs   RoomUtilityConfig[]
+  utilityCharges   UtilityCharge[]
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([property_id, number])
+  @@unique([id, owner_id])
+  @@index([owner_id, recordState])
+  @@map("room")
+}
+
+model Tenant {
+  id                 String @id @default(uuid()) @db.Uuid
+  user_id            String @unique @db.Uuid
+  room_owner_user_id String @db.Uuid
+  portalEnabled      Boolean @default(false)
+  recordState        RecordState @default(ACTIVE)
+  // Raw Aadhaar number / images should NOT live here. See privacy notes.
+  aadhaar_address    String?
+  loginUser          User @relation("TenantLogin", fields: [user_id], references: [id], onDelete: Restrict)
+  owner              User @relation("TenantOwner", fields: [room_owner_user_id], references: [id], onDelete: Restrict)
+  tenancies          Tenancy[]
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([id, room_owner_user_id])
+  @@index([room_owner_user_id, recordState])
+  @@map("tenant")
+}
+
+model Tenancy {
+  id              String @id @default(uuid()) @db.Uuid
+  tenantId        String @db.Uuid
+  ownerId         String @db.Uuid
+  startsOn        DateTime @db.Date
+  endsOn          DateTime? @db.Date
+  status          TenancyStatus @default(ACTIVE)
+  checkedOutAt    DateTime? @db.Timestamptz(3)
+  checkoutReason  String?
+  // Current and historic rooms are derived from Occupancy; NO duplicated roomId here.
+  tenant          Tenant @relation(fields: [tenantId, ownerId], references: [id, room_owner_user_id], onDelete: Restrict)
+  members         TenantMember[]
+  occupancies     Occupancy[]
+  roomTransfers   RoomTransfer[]
+  rentTerms       RentTerm[]
+  invoices        Invoice[]
+  payments        Payment[]
+  utilityCharges  UtilityCharge[]
+  securityDeposit SecurityDeposit?
+  tenancyCheckout TenancyCheckout?
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([id, ownerId])
+  @@index([tenantId, status])
+  @@index([ownerId, status])
+  @@map("tenancy")
+}
+
+model TenantMember {
+  id             String @id @default(uuid()) @db.Uuid
+  tenancyId      String @db.Uuid
+  name           String
+  mobile         String?
+  email          String?
+  address        String?
+  dateOfBirth    DateTime? @db.Date
+  birthYear      Int?
+  gender         String?
+  aadhaarAddress String?
+  relationship   String?
+  joinedOn       DateTime @db.Date
+  leftOn         DateTime? @db.Date
+  tenancy        Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  @@index([tenancyId, joinedOn])
+  @@map("tenant_member")
+}
+
+model Occupancy {
+  id        String @id @default(uuid()) @db.Uuid
+  tenancyId String @db.Uuid
+  ownerId   String @db.Uuid
+  roomId    String @db.Uuid
+  startsOn  DateTime @db.Date
+  endsOn    DateTime? @db.Date
+  tenancy   Tenancy @relation(fields: [tenancyId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  room      Room @relation(fields: [roomId, ownerId], references: [id, owner_id], onDelete: Restrict)
+  @@index([tenancyId, startsOn])
+  @@index([roomId, startsOn])
+  @@map("occupancy")
+}
+
+model RoomTransfer {
+  id         String @id @default(uuid()) @db.Uuid
+  tenancyId  String @db.Uuid
+  ownerId    String @db.Uuid
+  fromRoomId String @db.Uuid
+  toRoomId   String @db.Uuid
+  transferOn DateTime @db.Date
+  reason     String?
+  tenancy    Tenancy @relation(fields: [tenancyId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  fromRoom   Room @relation("TransferFrom", fields: [fromRoomId, ownerId], references: [id, owner_id], onDelete: Restrict)
+  toRoom     Room @relation("TransferTo", fields: [toRoomId, ownerId], references: [id, owner_id], onDelete: Restrict)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([tenancyId, transferOn])
+  @@index([fromRoomId, transferOn])
+  @@index([toRoomId, transferOn])
+  @@map("room_transfer")
+}
+
+model RentTerm {
+  id            String @id @default(uuid()) @db.Uuid
+  tenancyId     String @db.Uuid
+  monthlyRent   Decimal @db.Decimal(14, 2)
+  effectiveFrom DateTime @db.Date
+  effectiveTo   DateTime? @db.Date
+  reason        String?
+  tenancy       Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([tenancyId, effectiveFrom])
+  @@map("rent_term")
+}
+
+model PropertyElectricityRate {
+  id            String @id @default(uuid()) @db.Uuid
+  ownerId       String @db.Uuid
+  propertyId    String @db.Uuid
+  effectiveFrom DateTime @db.Date
+  unitRate      Decimal @db.Decimal(12, 4)
+  fixedCharge   Decimal @default(0) @db.Decimal(14, 2)
+  owner         User @relation("RateOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  property      Property @relation(fields: [propertyId, ownerId], references: [id, owner_id], onDelete: Restrict)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([propertyId, effectiveFrom])
+  @@index([ownerId])
+  @@map("property_electricity_rate")
+}
+
+model MeterReading {
+  id                String @id @default(uuid()) @db.Uuid
+  ownerId           String @db.Uuid
+  roomId            String @db.Uuid
+  utilityType       UtilityType
+  previousReadingId String? @db.Uuid
+  readAt            DateTime @db.Timestamptz(3)
+  reading           Decimal @db.Decimal(14, 3)
+  recordedById      String @db.Uuid
+  owner             User @relation("ReadingOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  room              Room @relation(fields: [roomId, ownerId], references: [id, owner_id], onDelete: Restrict)
+  recorder          User @relation("ReadingRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  previousReading   MeterReading? @relation("ReadingChain", fields: [previousReadingId], references: [id], onDelete: Restrict)
+  nextReadings      MeterReading[] @relation("ReadingChain")
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([roomId, utilityType, readAt])
+  @@index([previousReadingId])
+  @@index([recordedById])
+  @@map("meter_reading")
+}
+
+model RoomUtilityConfig {
+  id          String @id @default(uuid()) @db.Uuid
+  roomId      String @db.Uuid
+  utilityType UtilityType
+  billingMode UtilityBillingMode @default(DISABLED)
+  unitRate    Decimal? @db.Decimal(12, 4)
+  fixedAmount Decimal? @db.Decimal(14, 2)
+  room        Room @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  charges     UtilityCharge[]
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([roomId, utilityType])
+  @@unique([id, roomId, utilityType]) // supports charge/config consistency FK
+  @@map("room_utility_config")
+}
+
+model UtilityCharge {
+  id              String @id @default(uuid()) @db.Uuid
+  tenancyId       String @db.Uuid
+  ownerId         String @db.Uuid
+  roomId          String @db.Uuid
+  utilityConfigId String @db.Uuid
+  utilityType     UtilityType
+  billingYear     Int
+  billingMonth    Int
+  billingMode     UtilityBillingMode
+  previousReading Decimal? @db.Decimal(14, 3)
+  currentReading  Decimal? @db.Decimal(14, 3)
+  unitsConsumed   Decimal? @db.Decimal(14, 3)
+  unitRate        Decimal? @db.Decimal(12, 4)
+  amount          Decimal @db.Decimal(14, 2)
+  tenancy         Tenancy @relation(fields: [tenancyId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  room            Room @relation(fields: [roomId, ownerId], references: [id, owner_id], onDelete: Restrict)
+  utilityConfig   RoomUtilityConfig @relation(fields: [utilityConfigId, roomId, utilityType], references: [id, roomId, utilityType], onDelete: Restrict)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  @@index([tenancyId, billingYear, billingMonth])
+  @@index([roomId, utilityType, billingYear, billingMonth])
+  @@index([utilityConfigId])
+  @@map("utility_charge")
+}
+
+model Invoice {
+  id           String @id @default(uuid()) @db.Uuid
+  tenancyId    String @db.Uuid
+  billingMonth Int
+  billingYear  Int
+  issueDate    DateTime @db.Date
+  dueDate      DateTime @db.Date
+  status       InvoiceStatus @default(DRAFT)
+  totalAmount  Decimal @default(0) @db.Decimal(14, 2)
+  tenancy      Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  items        InvoiceItem[]
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([tenancyId, billingYear, billingMonth])
+  @@index([dueDate, status])
+  @@map("invoice")
+}
+
+model InvoiceItem {
+  id                 String @id @default(uuid()) @db.Uuid
+  invoiceId          String @db.Uuid
+  type               InvoiceItemType
+  description        String?
+  amount             Decimal @db.Decimal(14, 2)
+  invoice            Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  paymentAllocations PaymentAllocation[]
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  @@index([invoiceId])
+  @@map("invoice_item")
+}
+
+model Payment {
+  id          String @id @default(uuid()) @db.Uuid
+  tenancyId   String @db.Uuid
+  amount      Decimal @db.Decimal(14, 2)
+  method      PaymentMethod
+  paidOn      DateTime @db.Date
+  reference   String?
+  tenancy     Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  allocations PaymentAllocation[]
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  @@index([tenancyId, paidOn])
+  @@map("payment")
+}
+
+model PaymentAllocation {
+  paymentId     String @db.Uuid
+  invoiceItemId String @db.Uuid
+  amount        Decimal @db.Decimal(14, 2)
+  payment       Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  invoiceItem   InvoiceItem @relation(fields: [invoiceItemId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  @@id([paymentId, invoiceItemId])
+  @@index([invoiceItemId])
+  @@map("payment_allocation")
+}
+
+model SecurityDeposit {
+  id           String @id @default(uuid()) @db.Uuid
+  tenancyId    String @unique @db.Uuid
+  status       DepositStatus @default(HELD)
+  tenancy      Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  transactions DepositTransaction[]
+  settlement   DepositSettlement?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  @@map("security_deposit")
+}
+
+model DepositTransaction {
+  id        String @id @default(uuid()) @db.Uuid
+  depositId String @db.Uuid
+  type      DepositTransactionType
+  amount    Decimal @db.Decimal(14, 2)
+  reason    String?
+  deposit   SecurityDeposit @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([depositId, createdAt])
+  @@map("deposit_transaction")
+}
+
+model DepositSettlement {
+  id            String @id @default(uuid()) @db.Uuid
+  depositId     String @unique @db.Uuid
+  settledOn     DateTime @db.Date
+  totalReceived Decimal @db.Decimal(14, 2)
+  totalDeducted Decimal @db.Decimal(14, 2)
+  totalAdjusted Decimal @db.Decimal(14, 2)
+  totalRefunded Decimal @db.Decimal(14, 2)
+  remarks       String?
+  deposit       SecurityDeposit @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  @@map("deposit_settlement")
+}
+
+model TenancyCheckout {
+  id                    String @id @default(uuid()) @db.Uuid
+  tenancyId             String @unique @db.Uuid
+  checkoutDate          DateTime @db.Date
+  pendingAmountSnapshot Decimal @db.Decimal(14, 2)
+  reason                String?
+  processedById         String @db.Uuid
+  tenancy               Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  processor             User @relation("CheckoutProcessor", fields: [processedById], references: [id], onDelete: Restrict)
+  createdAt             DateTime @default(now()) @db.Timestamptz(3)
+  @@index([processedById])
+  @@map("tenancy_checkout")
+}
+
+model AuditLog {
+  id         String @id @default(uuid()) @db.Uuid
+  actorId    String? @db.Uuid
+  action     AuditAction
+  entityType String
+  entityId   String?
+  // Never put Aadhaar, password, tokens or document blobs into old/new values.
+  oldValues  Json?
+  newValues  Json?
+  reason     String?
+  actor      User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@map("audit_log")
+}

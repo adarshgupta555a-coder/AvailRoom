@@ -1,39 +1,75 @@
-import express, { type Application } from "express";
+import cookieParser from "cookie-parser";
 import cors from "cors";
+import express, { type Application, type RequestHandler } from "express";
 import helmet from "helmet";
+import type { AppLogger } from "./config/logger.js";
+import {
+  createErrorHandler,
+  notFoundHandler,
+} from "./middlewares/errorHandler.js";
+import { createHealthRouter, type RouteMount } from "./routes/index.js";
 
-const app: Application = express();
+export type { RouteMount };
 
-// Security middleware
-app.use(helmet());
+export interface AppDeps {
+  authenticate: RequestHandler;
+  clientUrl?: string | undefined;
+  isProduction?: boolean | undefined;
+  httpLogger?: RequestHandler | undefined;
+  logger?: AppLogger | undefined;
+  rateLimiter?: RequestHandler | undefined;
+  routes?: readonly RouteMount[] | undefined;
+}
 
-// CORS configuration
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
-    credentials: true,
-  })
-);
+/**
+ * Factory function creating the Express application with injected dependencies.
+ */
+export const createApp = (deps: AppDeps): Application => {
+  const app: Application = express();
 
-// Body parsing
-app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: true, limit: "10kb" }));
+  if (deps.httpLogger) {
+    app.use(deps.httpLogger);
+  }
 
-// Health check API
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Backend is running successfully",
-    timestamp: new Date().toISOString(),
-  });
-});
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: deps.clientUrl || "http://localhost:3000",
+      credentials: true,
+    })
+  );
+  app.use(cookieParser());
+  app.use(express.json({ limit: "10kb" }));
+  app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 
-// 404 handler
-app.use((_req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "API route not found",
-  });
-});
+  if (deps.rateLimiter) {
+    app.use("/api", deps.rateLimiter);
+  }
 
-export default app;
+  const mountedPaths = new Set<string>();
+  if (deps.routes) {
+    for (const mount of deps.routes) {
+      mountedPaths.add(mount.path);
+      app.use(mount.path, mount.router);
+    }
+  }
+
+  if (!mountedPaths.has("/api/health")) {
+    app.use("/api/health", createHealthRouter());
+  }
+
+  if (!mountedPaths.has("/api/v1/auth")) {
+    app.get("/api/v1/auth/me", deps.authenticate, (req, res) => {
+      res.status(200).json({
+        success: true,
+        data: { user: req.user },
+      });
+    });
+  }
+
+  // Catch-all 404 & centralized error handler
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(deps.isProduction, deps.logger));
+
+  return app;
+};

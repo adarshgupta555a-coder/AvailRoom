@@ -1,33 +1,32 @@
 import "dotenv/config";
-import app from "./app.js";
-import { prisma } from "./config/database.js";
-
-const PORT = Number(process.env.PORT) || 5000;
+import { createContainer } from "./container.js";
 
 const startServer = async (): Promise<void> => {
+  const { env, logger, prisma, bullMqManager, app } = createContainer();
+
   try {
-    // Check database connection
     await prisma.$connect();
+    logger.info("Database connected successfully");
 
-    console.log("Database connected successfully");
+    await bullMqManager.start();
 
-    // Start HTTP server
-    const server = app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-      console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
+    const server = app.listen(env.port, () => {
+      logger.info(
+        { port: env.port, environment: env.nodeEnv },
+        "Server running"
+      );
     });
 
-    // Graceful shutdown
     const shutdown = async (signal: string): Promise<void> => {
-      console.log(`${signal} received. Shutting down...`);
-
+      logger.info({ signal }, "Shutdown signal received");
       server.close(async () => {
         try {
+          await bullMqManager.shutdown();
           await prisma.$disconnect();
-          console.log("Database disconnected");
+          logger.info("Database disconnected");
           process.exit(0);
         } catch (error) {
-          console.error("Shutdown error:", error);
+          logger.error({ err: error }, "Shutdown error");
           process.exit(1);
         }
       });
@@ -35,9 +34,8 @@ const startServer = async (): Promise<void> => {
 
     process.on("SIGTERM", () => void shutdown("SIGTERM"));
     process.on("SIGINT", () => void shutdown("SIGINT"));
-
   } catch (error) {
-    console.error("Failed to start server:", error);
+    logger.error({ err: error }, "Failed to start server");
     await prisma.$disconnect();
     process.exit(1);
   }

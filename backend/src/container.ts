@@ -1,0 +1,497 @@
+import type { Application, RequestHandler } from "express";
+import type { Logger } from "pino";
+import { createApp, type RouteMount } from "./app.js";
+import { createPrismaClient } from "./config/database.js";
+import { createEnvConfig, type EnvConfig } from "./config/env.js";
+import { createHttpLogger, createLogger } from "./config/logger.js";
+import { createAdminController } from "./controllers/adminController.js";
+import { createAuditController } from "./controllers/auditController.js";
+import { createAuthController } from "./controllers/authController.js";
+import { createDashboardController } from "./controllers/dashboardController.js";
+import { createDepositController } from "./controllers/depositController.js";
+import { createExpenseController } from "./controllers/expenseController.js";
+import { createExportController } from "./controllers/exportController.js";
+import { createInvoiceController } from "./controllers/invoiceController.js";
+import { createJobController } from "./controllers/jobController.js";
+import { createNotificationController } from "./controllers/notificationController.js";
+import { createPaymentController } from "./controllers/paymentController.js";
+import { createPropertyController } from "./controllers/propertyController.js";
+import { createRbacAdminController } from "./controllers/rbacAdminController.js";
+import { createReportController } from "./controllers/reportController.js";
+import { createRoomController } from "./controllers/roomController.js";
+import { createSubscriptionController } from "./controllers/subscriptionController.js";
+import { createTenancyController } from "./controllers/tenancyController.js";
+import { createTenantController } from "./controllers/tenantController.js";
+import { createTenantPortalController } from "./controllers/tenantPortalController.js";
+import { createUtilityController } from "./controllers/utilityController.js";
+import type { PrismaClient } from "./generated/prisma/client.js";
+import type { IAdminService } from "./interfaces/admin.js";
+import type { IAuditQueryService, IAuditService } from "./interfaces/audit.js";
+import type { IAuthService } from "./interfaces/auth.js";
+import type { IDashboardService } from "./interfaces/dashboard.js";
+import type { IDepositService } from "./interfaces/deposit.js";
+import type { IExpenseService } from "./interfaces/expense.js";
+import type { IInvoiceService } from "./interfaces/invoice.js";
+import type { IJobAutomationService } from "./interfaces/job.js";
+import type {
+  EmailSender,
+  INotificationService,
+  PushSender,
+} from "./interfaces/notification.js";
+import type { IPaymentService } from "./interfaces/payment.js";
+import type { IPropertyService } from "./interfaces/property.js";
+import type { IRbacAdminService, IRbacService } from "./interfaces/rbac.js";
+import type {
+  IExportService,
+  IFinancialReportService,
+} from "./interfaces/report.js";
+import type { IRoomService } from "./interfaces/room.js";
+import type { PasswordHasher, TokenService } from "./interfaces/security.js";
+import type { ISubscriptionService } from "./interfaces/subscription.js";
+import type { ITenancyService } from "./interfaces/tenancy.js";
+import type { ITenantService } from "./interfaces/tenant.js";
+import type { ITenantPortalService } from "./interfaces/tenantPortal.js";
+import type { IUtilityService } from "./interfaces/utility.js";
+import {
+  createBullMqManager,
+  type BullMqManager,
+} from "./jobs/bullmqManager.js";
+import {
+  createAuthMiddleware,
+  createJwtTokenService,
+} from "./middlewares/authMiddleware.js";
+import {
+  createRequireAnyPermission,
+  createRequirePermission,
+} from "./middlewares/permissionMiddleware.js";
+import {
+  createAuthRateLimiter,
+  createRateLimiter,
+} from "./middlewares/rateLimiter.js";
+import { createAdminRepository } from "./repositories/adminRepository.js";
+import {
+  createAuditQueryRepository,
+  createAuditRepository,
+} from "./repositories/auditRepository.js";
+import { createDashboardRepository } from "./repositories/dashboardRepository.js";
+import { createDepositRepository } from "./repositories/depositRepository.js";
+import { createExpenseRepository } from "./repositories/expenseRepository.js";
+import { createInvoiceRepository } from "./repositories/invoiceRepository.js";
+import { createJobRepository } from "./repositories/jobRepository.js";
+import { createNotificationRepository } from "./repositories/notificationRepository.js";
+import { createPaymentRepository } from "./repositories/paymentRepository.js";
+import { createPropertyRepository } from "./repositories/propertyRepository.js";
+import { createRbacAdminRepository } from "./repositories/rbacAdminRepository.js";
+import { createRbacRepository } from "./repositories/rbacRepository.js";
+import { createFinancialReportRepository } from "./repositories/reportRepository.js";
+import { createRoomRepository } from "./repositories/roomRepository.js";
+import { createSubscriptionRepository } from "./repositories/subscriptionRepository.js";
+import { createTenancyRepository } from "./repositories/tenancyRepository.js";
+import { createTenantPortalRepository } from "./repositories/tenantPortalRepository.js";
+import { createTenantRepository } from "./repositories/tenantRepository.js";
+import { createUserRepository } from "./repositories/userRepository.js";
+import { createUtilityRepository } from "./repositories/utilityRepository.js";
+import { createAppRoutes } from "./routes/index.js";
+import { createAdminService } from "./services/adminService.js";
+import {
+  createAuditQueryService,
+  createAuditService,
+} from "./services/auditService.js";
+import { createAuthService } from "./services/authService.js";
+import { createDashboardService } from "./services/dashboardService.js";
+import { createDepositService } from "./services/depositService.js";
+import { createExpenseService } from "./services/expenseService.js";
+import { createExportService } from "./services/exportService.js";
+import { createInvoiceService } from "./services/invoiceService.js";
+import { createJobAutomationService } from "./services/jobAutomationService.js";
+import { createNotificationService } from "./services/notificationService.js";
+import {
+  createFcmPushSender,
+  createNodemailerSender,
+} from "./services/notificationTransports.js";
+import { createPaymentService } from "./services/paymentService.js";
+import { createPropertyService } from "./services/propertyService.js";
+import { createRbacAdminService } from "./services/rbacAdminService.js";
+import { createRbacService } from "./services/rbacService.js";
+import { createFinancialReportService } from "./services/reportService.js";
+import { createRoomService } from "./services/roomService.js";
+import { createSubscriptionService } from "./services/subscriptionService.js";
+import { createTenancyService } from "./services/tenancyService.js";
+import { createTenantPortalService } from "./services/tenantPortalService.js";
+import { createTenantService } from "./services/tenantService.js";
+import { createUtilityService } from "./services/utilityService.js";
+import { createPasswordHasher } from "./utils/password.js";
+
+export interface ContainerOverrides {
+  envSource?: Record<string, string | undefined> | undefined;
+  logger?: Logger | undefined;
+  prisma?: PrismaClient | undefined;
+  routes?: readonly RouteMount[] | undefined;
+  disableAuthRateLimiter?: boolean | undefined;
+  emailSender?: EmailSender | undefined;
+  pushSender?: PushSender | undefined;
+}
+
+export interface AppContainer {
+  env: EnvConfig;
+  logger: Logger;
+  prisma: PrismaClient;
+  passwordHasher: PasswordHasher;
+  tokenService: TokenService;
+  auditService: IAuditService;
+  rbacService: IRbacService;
+  authService: IAuthService;
+  subscriptionService: ISubscriptionService;
+  adminService: IAdminService;
+  propertyService: IPropertyService;
+  roomService: IRoomService;
+  tenantService: ITenantService;
+  tenancyService: ITenancyService;
+  utilityService: IUtilityService;
+  invoiceService: IInvoiceService;
+  paymentService: IPaymentService;
+  depositService: IDepositService;
+  tenantPortalService: ITenantPortalService;
+  auditQueryService: IAuditQueryService;
+  dashboardService: IDashboardService;
+  rbacAdminService: IRbacAdminService;
+  expenseService: IExpenseService;
+  reportService: IFinancialReportService;
+  exportService: IExportService;
+  notificationService: INotificationService;
+  jobService: IJobAutomationService;
+  bullMqManager: BullMqManager;
+  authenticate: RequestHandler;
+  requirePermission: (permissionCode: string) => RequestHandler;
+  requireAnyPermission: (permissionCodes: readonly string[]) => RequestHandler;
+  app: Application;
+}
+
+/**
+ * Central Dependency Injection wiring file connecting Repositories, Services,
+ * Controllers, Routes, Middlewares, and the Express Application.
+ */
+export const createContainer = (
+  overrides: ContainerOverrides = {}
+): AppContainer => {
+  const env = createEnvConfig(overrides.envSource);
+  const isProduction = env.nodeEnv === "production";
+  const logger =
+    overrides.logger ??
+    createLogger({
+      level: env.logLevel,
+      pretty: env.nodeEnv === "development",
+    });
+
+  if (env.jwtSecretIsEphemeral) {
+    logger.warn(
+      "JWT_SECRET is not set; using an ephemeral non-production secret"
+    );
+  }
+
+  const prisma = overrides.prisma ?? createPrismaClient(env.databaseUrl);
+
+  // Core security utilities
+  const passwordHasher = createPasswordHasher();
+  const tokenService = createJwtTokenService(env.jwtSecret, env.jwtExpiresIn);
+
+  // Repositories (DAL)
+  const auditRepo = createAuditRepository(prisma);
+  const rbacRepo = createRbacRepository(prisma);
+  const userRepo = createUserRepository(prisma);
+  const subscriptionRepo = createSubscriptionRepository(prisma);
+  const adminRepo = createAdminRepository(prisma);
+  const propertyRepo = createPropertyRepository(prisma);
+  const roomRepo = createRoomRepository(prisma);
+  const tenantRepo = createTenantRepository(prisma);
+  const tenancyRepo = createTenancyRepository(prisma);
+  const utilityRepo = createUtilityRepository(prisma);
+  const invoiceRepo = createInvoiceRepository(prisma);
+  const paymentRepo = createPaymentRepository(prisma);
+  const depositRepo = createDepositRepository(prisma);
+  const tenantPortalRepo = createTenantPortalRepository(prisma);
+  const auditQueryRepo = createAuditQueryRepository(prisma);
+  const dashboardRepo = createDashboardRepository(prisma);
+  const rbacAdminRepo = createRbacAdminRepository(prisma);
+  const expenseRepo = createExpenseRepository(prisma);
+  const reportRepo = createFinancialReportRepository(prisma);
+  const notificationRepo = createNotificationRepository(prisma);
+  const jobRepo = createJobRepository(prisma);
+
+  const emailSender =
+    overrides.emailSender ??
+    createNodemailerSender({
+      host: env.smtpHost,
+      port: env.smtpPort,
+      user: env.smtpUser,
+      pass: env.smtpPass,
+      from: env.smtpFrom,
+    });
+  const pushSender =
+    overrides.pushSender ??
+    createFcmPushSender({
+      projectId: env.fcmProjectId,
+      clientEmail: env.fcmClientEmail,
+      privateKey: env.fcmPrivateKey,
+    });
+
+  // Services
+  const auditService = createAuditService({ auditRepo });
+  const rbacService = createRbacService({ rbacRepo });
+  const authService = createAuthService({
+    userRepo,
+    passwordHasher,
+    tokenService,
+    rbacService,
+    auditService,
+  });
+  const subscriptionService = createSubscriptionService({
+    subscriptionRepo,
+    auditService,
+  });
+  const adminService = createAdminService({
+    adminRepo,
+    subscriptionRepo,
+    auditService,
+  });
+  const propertyService = createPropertyService({
+    propertyRepo,
+    auditService,
+  });
+  const roomService = createRoomService({
+    roomRepo,
+    auditService,
+  });
+  const tenantService = createTenantService({
+    tenantRepo,
+    passwordHasher,
+    auditService,
+  });
+  const tenancyService = createTenancyService({
+    tenancyRepo,
+    auditService,
+  });
+  const utilityService = createUtilityService({
+    utilityRepo,
+    auditService,
+  });
+  const invoiceService = createInvoiceService({
+    invoiceRepo,
+    auditService,
+  });
+  const paymentService = createPaymentService({
+    paymentRepo,
+    auditService,
+  });
+  const depositService = createDepositService({
+    depositRepo,
+    auditService,
+  });
+  const tenantPortalService = createTenantPortalService({
+    tenantPortalRepo,
+    rbacService,
+  });
+  const auditQueryService = createAuditQueryService({
+    auditQueryRepo,
+  });
+  const dashboardService = createDashboardService({
+    dashboardRepo,
+  });
+  const rbacAdminService = createRbacAdminService({
+    rbacAdminRepo,
+    rbacService,
+    auditService,
+  });
+  const expenseService = createExpenseService({
+    expenseRepo,
+    auditService,
+  });
+  const reportService = createFinancialReportService({
+    reportRepo,
+  });
+  const exportService = createExportService({
+    invoiceRepo,
+    paymentRepo,
+    depositRepo,
+    expenseRepo,
+    reportService,
+  });
+  const notificationService = createNotificationService({
+    notificationRepo,
+    emailSender,
+    pushSender,
+    logger,
+  });
+  const jobService = createJobAutomationService({
+    prisma,
+    jobRepo,
+    invoiceRepo,
+    notificationService,
+    auditService,
+    logger,
+  });
+  const bullMqManager = createBullMqManager({
+    redisUrl: env.redisUrl,
+    enabled: env.enableBackgroundWorkers,
+    timezone: env.businessTimezone,
+    jobService,
+    logger,
+  });
+
+  // Middlewares
+  const checkTenantAccess =
+    typeof (prisma as { tenant?: { findUnique?: unknown } }).tenant
+      ?.findUnique === "function"
+      ? (userId: string) => tenantRepo.isPortalActiveForUser(userId)
+      : undefined;
+  const authenticate = createAuthMiddleware(
+    tokenService.verify,
+    checkTenantAccess
+  );
+  const requirePermission = createRequirePermission({ rbacService });
+  const requireAnyPermission = createRequireAnyPermission({ rbacService });
+  const rateLimiter = createRateLimiter({
+    windowMs: env.rateLimitWindowMs,
+    max: env.rateLimitMax,
+  });
+  const authRateLimiter = overrides.disableAuthRateLimiter
+    ? undefined
+    : createAuthRateLimiter();
+
+  // Controllers & Routes
+  const authController = createAuthController({
+    authService,
+    isProduction,
+  });
+  const subscriptionController = createSubscriptionController({
+    subscriptionService,
+  });
+  const adminController = createAdminController({
+    adminService,
+  });
+  const propertyController = createPropertyController({
+    propertyService,
+  });
+  const roomController = createRoomController({
+    roomService,
+  });
+  const tenantController = createTenantController({
+    tenantService,
+  });
+  const tenancyController = createTenancyController({
+    tenancyService,
+  });
+  const utilityController = createUtilityController({
+    utilityService,
+  });
+  const invoiceController = createInvoiceController({
+    invoiceService,
+  });
+  const paymentController = createPaymentController({
+    paymentService,
+  });
+  const depositController = createDepositController({
+    depositService,
+    rbacService,
+  });
+  const tenantPortalController = createTenantPortalController({
+    tenantPortalService,
+  });
+  const auditController = createAuditController({
+    auditQueryService,
+  });
+  const dashboardController = createDashboardController({
+    dashboardService,
+  });
+  const rbacAdminController = createRbacAdminController({
+    rbacAdminService,
+  });
+  const expenseController = createExpenseController({
+    expenseService,
+  });
+  const reportController = createReportController({
+    reportService,
+  });
+  const exportController = createExportController({
+    exportService,
+  });
+  const notificationController = createNotificationController({
+    notificationService,
+  });
+  const jobController = createJobController({
+    jobService,
+  });
+  const routes = createAppRoutes({
+    authController,
+    subscriptionController,
+    adminController,
+    propertyController,
+    roomController,
+    tenantController,
+    tenancyController,
+    utilityController,
+    invoiceController,
+    paymentController,
+    depositController,
+    tenantPortalController,
+    auditController,
+    dashboardController,
+    rbacAdminController,
+    expenseController,
+    reportController,
+    exportController,
+    notificationController,
+    jobController,
+    authenticate,
+    requirePermission,
+    requireAnyPermission,
+    authRateLimiter,
+    extraRoutes: overrides.routes,
+  });
+
+  // Express application
+  const app = createApp({
+    authenticate,
+    clientUrl: env.clientUrl,
+    isProduction,
+    httpLogger: createHttpLogger(logger),
+    logger,
+    rateLimiter,
+    routes,
+  });
+
+  return {
+    env,
+    logger,
+    prisma,
+    passwordHasher,
+    tokenService,
+    auditService,
+    rbacService,
+    authService,
+    subscriptionService,
+    adminService,
+    propertyService,
+    roomService,
+    tenantService,
+    tenancyService,
+    utilityService,
+    invoiceService,
+    paymentService,
+    depositService,
+    tenantPortalService,
+    auditQueryService,
+    dashboardService,
+    rbacAdminService,
+    expenseService,
+    reportService,
+    exportService,
+    notificationService,
+    jobService,
+    bullMqManager,
+    authenticate,
+    requirePermission,
+    requireAnyPermission,
+    app,
+  };
+};
