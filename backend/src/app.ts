@@ -7,6 +7,7 @@ import {
   createErrorHandler,
   notFoundHandler,
 } from "./middlewares/errorHandler.js";
+import { createDocsRouter } from "./routes/docsRoutes.js";
 import { createHealthRouter, type RouteMount } from "./routes/index.js";
 
 export type { RouteMount };
@@ -31,7 +32,15 @@ export const createApp = (deps: AppDeps): Application => {
     app.use(deps.httpLogger);
   }
 
-  app.use(helmet());
+  const strictHelmet = helmet();
+  const docsHelmet = helmet({ contentSecurityPolicy: false });
+  app.use((req, res, next) => {
+    if (req.path.startsWith("/api/docs")) {
+      docsHelmet(req, res, next);
+      return;
+    }
+    strictHelmet(req, res, next);
+  });
   app.use(
     cors({
       origin: deps.clientUrl || "http://localhost:3000",
@@ -56,6 +65,10 @@ export const createApp = (deps: AppDeps): Application => {
 
   if (!mountedPaths.has("/api/health")) {
     app.use("/api/health", createHealthRouter());
+  }
+
+  if (!mountedPaths.has("/api/docs")) {
+    app.use("/api/docs", createDocsRouter());
   }
 
   if (!mountedPaths.has("/api/v1/auth")) {

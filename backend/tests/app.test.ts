@@ -197,4 +197,26 @@ describe("Simple SOLID backend", () => {
     expect(blocked.body.success).toBe(false);
     expect(blocked.body.code).toBe("TOO_MANY_REQUESTS");
   });
+
+  it("serves OpenAPI JSON specification and Swagger UI at /api/docs", async () => {
+    const app = buildTestApp(false);
+
+    const specRes = await request(app).get("/api/docs/openapi.json");
+    expect(specRes.status).toBe(200);
+    expect(specRes.body.openapi).toBe("3.0.3");
+    expect(specRes.body.info.title).toBe("Avail Rent API");
+    expect(specRes.body.paths["/api/v1/auth/login"]).toBeDefined();
+    expect(specRes.body.paths["/api/v1/invoices/draft"]).toBeDefined();
+    expect(
+      specRes.body.paths["/api/v1/exports/reports/financial/pdf"]
+    ).toBeDefined();
+    expect(
+      specRes.body.paths["/api/v1/jobs/monthly-billing/run"]
+    ).toBeDefined();
+
+    const uiRes = await request(app).get("/api/docs/");
+    expect(uiRes.status).toBe(200);
+    expect(uiRes.headers["content-type"]).toContain("text/html");
+    expect(uiRes.text).toContain("Avail Rent API Docs");
+  });
 });

@@ -24,6 +24,7 @@ import { createAuditRouter } from "./auditRoutes.js";
 import { createAuthRouter } from "./authRoutes.js";
 import { createDashboardRouter } from "./dashboardRoutes.js";
 import { createDepositRouter } from "./depositRoutes.js";
+import { createDocsRouter } from "./docsRoutes.js";
 import { createExpenseRouter } from "./expenseRoutes.js";
 import { createExportRouter } from "./exportRoutes.js";
 import { createHealthRouter } from "./healthRoutes.js";
@@ -70,12 +71,14 @@ export interface AppRoutesDeps {
   authenticate: RequestHandler;
   requirePermission: (code: string) => RequestHandler;
   requireAnyPermission: (codes: readonly string[]) => RequestHandler;
+  apiPort?: number | undefined;
   authRateLimiter?: RequestHandler | undefined;
   extraRoutes?: readonly RouteMount[] | undefined;
 }
 
 export { createAdminRouter } from "./adminRoutes.js";
 export { createAuthRouter } from "./authRoutes.js";
+export { createDocsRouter } from "./docsRoutes.js";
 export { createHealthRouter } from "./healthRoutes.js";
 export { createPropertyRouter } from "./propertyRoutes.js";
 export { createRoomRouter } from "./roomRoutes.js";
@@ -88,6 +91,10 @@ export { createTenantRouter } from "./tenantRoutes.js";
  */
 export const createAppRoutes = (deps: AppRoutesDeps): RouteMount[] => [
   { path: "/api/health", router: createHealthRouter() },
+  {
+    path: "/api/docs",
+    router: createDocsRouter({ port: deps.apiPort }),
+  },
   {
     path: "/api/v1/auth",
     router: createAuthRouter({

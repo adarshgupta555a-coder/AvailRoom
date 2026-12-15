@@ -445,6 +445,7 @@ export const createContainer = (
     authenticate,
     requirePermission,
     requireAnyPermission,
+    apiPort: env.port,
     authRateLimiter,
     extraRoutes: overrides.routes,
   });
