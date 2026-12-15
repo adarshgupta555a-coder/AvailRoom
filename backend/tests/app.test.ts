@@ -218,5 +218,18 @@ describe("Simple SOLID backend", () => {
     expect(uiRes.status).toBe(200);
     expect(uiRes.headers["content-type"]).toContain("text/html");
     expect(uiRes.text).toContain("Avail Rent API Docs");
+    expect(specRes.body.servers[0].url).toBe("/");
+  });
+
+  it("handles X-Forwarded-For behind reverse proxy without rate-limiter validation errors", async () => {
+    const proxiedApp = buildTestApp(
+      false,
+      createRateLimiter({ windowMs: 60_000, max: 5 })
+    );
+
+    const res = await request(proxiedApp)
+      .get("/api/health")
+      .set("X-Forwarded-For", "203.0.113.10");
+    expect(res.status).toBe(200);
   });
 });

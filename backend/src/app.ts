@@ -27,6 +27,7 @@ export interface AppDeps {
  */
 export const createApp = (deps: AppDeps): Application => {
   const app: Application = express();
+  app.set("trust proxy", 1);
 
   if (deps.httpLogger) {
     app.use(deps.httpLogger);
@@ -41,9 +42,15 @@ export const createApp = (deps: AppDeps): Application => {
     }
     strictHelmet(req, res, next);
   });
+  const corsOrigin = deps.clientUrl
+    ? deps.clientUrl.includes(",")
+      ? deps.clientUrl.split(",").map((item) => item.trim())
+      : deps.clientUrl
+    : "http://localhost:3000";
+
   app.use(
     cors({
-      origin: deps.clientUrl || "http://localhost:3000",
+      origin: corsOrigin,
       credentials: true,
     })
   );

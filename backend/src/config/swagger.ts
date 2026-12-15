@@ -84,7 +84,15 @@ export const createSwaggerSpec = (
   options: SwaggerSpecOptions = {}
 ): Record<string, unknown> => {
   const port = options.port ?? 8000;
-  const serverUrl = options.serverUrl ?? `http://localhost:${port}`;
+  const externalUrl = options.serverUrl ?? process.env.RENDER_EXTERNAL_URL;
+  const servers = [
+    { url: "/", description: "Current Host" },
+    ...(externalUrl
+      ? [{ url: externalUrl, description: "Deployed Server" }]
+      : [
+          { url: `http://localhost:${port}`, description: "Local Development" },
+        ]),
+  ];
 
   const paths: Record<string, Record<string, unknown>> = {
     "/api/health": {
@@ -612,7 +620,7 @@ export const createSwaggerSpec = (
         description:
           "Room Rental Management SaaS backend API covering Auth, Subscriptions, Properties/Rooms, Tenancies, Billing, Deposits, Tenant Portal, RBAC, Expenses, Reports/Exports, Notifications, and Background Jobs.",
       },
-      servers: [{ url: serverUrl, description: "API Server" }],
+      servers,
       components: {
         securitySchemes: {
           bearerAuth: {
