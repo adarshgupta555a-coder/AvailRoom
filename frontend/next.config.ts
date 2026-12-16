@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
+const backendInternalUrl = (
+  process.env.BACKEND_URL || "http://localhost:8000"
+).replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
   turbopack: {
     rules: {
@@ -10,6 +13,14 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${backendInternalUrl}/api/:path*`,
+      },
+    ];
   },
 };
 
