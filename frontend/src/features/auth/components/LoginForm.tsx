@@ -18,6 +18,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { Controller, useForm } from "react-hook-form";
+import { ForgotPasswordDialog } from "@/features/auth/components/ForgotPasswordDialog";
 import {
   loginFormSchema,
   type LoginFormValues,
@@ -47,6 +48,7 @@ export function LoginForm({ redirectTo, initialError = null }: LoginFormProps) {
   const { login, authError, clearAuthError } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(initialError);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   const {
     control,
@@ -186,6 +188,15 @@ export function LoginForm({ redirectTo, initialError = null }: LoginFormProps) {
               >
                 {isSubmitting ? "Signing in..." : "Sign in"}
               </Button>
+
+              <Button
+                variant="text"
+                size="small"
+                onClick={() => setForgotOpen(true)}
+                sx={{ alignSelf: "flex-end" }}
+              >
+                Forgot password?
+              </Button>
             </Stack>
           </Box>
 
@@ -195,6 +206,11 @@ export function LoginForm({ redirectTo, initialError = null }: LoginFormProps) {
           </Typography>
         </Stack>
       </CardContent>
+
+      <ForgotPasswordDialog
+        open={forgotOpen}
+        onClose={() => setForgotOpen(false)}
+      />
     </Card>
   );
 }

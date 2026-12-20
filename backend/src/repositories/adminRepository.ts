@@ -86,6 +86,7 @@ export const createAdminRepository = (
           select: {
             ownedProperties: true,
             ownedRooms: true,
+            ownedTenants: true,
           },
         },
         subscriptions: {
@@ -94,6 +95,76 @@ export const createAdminRepository = (
         },
         subscriptionPayments: {
           orderBy: { createdAt: "desc" },
+        },
+        ownedProperties: {
+          select: {
+            id: true,
+            name: true,
+            addressLine1: true,
+            city: true,
+            state: true,
+            recordState: true,
+            createdAt: true,
+            _count: { select: { rooms: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+        },
+        ownedRooms: {
+          select: {
+            id: true,
+            number: true,
+            floor: true,
+            asked_rent: true,
+            isAc: true,
+            attachedBathroom: true,
+            isFurnished: true,
+            recordState: true,
+            property_id: true,
+            property: { select: { name: true } },
+          },
+          orderBy: { number: "asc" },
+          take: 200,
+        },
+        ownedTenants: {
+          select: {
+            id: true,
+            user_id: true,
+            portalEnabled: true,
+            is_aadhaar_verified: true,
+            recordState: true,
+            createdAt: true,
+            loginUser: {
+              select: {
+                name: true,
+                email: true,
+                mobile_no: true,
+              },
+            },
+            tenancies: {
+              where: { status: "ACTIVE" },
+              select: {
+                id: true,
+                startsOn: true,
+                occupancies: {
+                  where: { endedOn: null },
+                  select: {
+                    room: {
+                      select: {
+                        number: true,
+                        property: { select: { name: true } },
+                      },
+                    },
+                  },
+                  take: 1,
+                },
+              },
+              orderBy: { startsOn: "desc" },
+              take: 1,
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 200,
         },
       },
     });
@@ -108,8 +179,54 @@ export const createAdminRepository = (
       createdAt: owner.createdAt,
       propertyCount: owner._count.ownedProperties,
       roomCount: owner._count.ownedRooms,
+      tenantCount: owner._count.ownedTenants,
       subscriptions: owner.subscriptions.map(toSubscriptionRecord),
       payments: owner.subscriptionPayments.map(toSubscriptionPaymentRecord),
+      properties: owner.ownedProperties.map((prop) => ({
+        id: prop.id,
+        name: prop.name,
+        addressLine1: prop.addressLine1,
+        city: prop.city,
+        state: prop.state,
+        recordState: prop.recordState,
+        roomCount: prop._count.rooms,
+        createdAt: prop.createdAt,
+      })),
+      rooms: owner.ownedRooms.map((room) => ({
+        id: room.id,
+        number: room.number,
+        floor: room.floor,
+        asked_rent: room.asked_rent !== null ? room.asked_rent.toString() : null,
+        isAc: room.isAc,
+        attachedBathroom: room.attachedBathroom,
+        isFurnished: room.isFurnished,
+        recordState: room.recordState,
+        propertyId: room.property_id,
+        propertyName: room.property.name,
+      })),
+      tenants: owner.ownedTenants.map((tenant) => {
+        const activeTenancy = tenant.tenancies[0];
+        const activeOccupancy = activeTenancy?.occupancies[0];
+        return {
+          id: tenant.id,
+          userId: tenant.user_id,
+          name: tenant.loginUser.name,
+          email: tenant.loginUser.email,
+          mobile_no: tenant.loginUser.mobile_no,
+          portalEnabled: tenant.portalEnabled,
+          isAadhaarVerified: tenant.is_aadhaar_verified,
+          recordState: tenant.recordState,
+          createdAt: tenant.createdAt,
+          activeTenancy: activeTenancy
+            ? {
+                id: activeTenancy.id,
+                startsOn: activeTenancy.startsOn,
+                roomNumber: activeOccupancy?.room.number ?? null,
+                propertyName: activeOccupancy?.room.property.name ?? null,
+              }
+            : null,
+        };
+      }),
     };
   },
 

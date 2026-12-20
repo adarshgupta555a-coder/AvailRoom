@@ -1,7 +1,6 @@
 export const APP_ROUTES = {
   HOME: "/",
   LOGIN: "/login",
-  REGISTER: "/register",
   ADMIN_ROOT: "/admin",
   ADMIN_DASHBOARD: "/admin/dashboard",
   ADMIN_OWNERS: "/admin/owners",
@@ -12,4 +11,4 @@ export const APP_ROUTES = {
   ADMIN_AUDIT_LOGS: "/admin/audit-logs",
 } as const;
 
-export const DORMANT_ROUTE_PREFIXES = ["/owner", "/tenant"] as const;
+export const DORMANT_ROUTE_PREFIXES = ["/register", "/owner", "/tenant"] as const;

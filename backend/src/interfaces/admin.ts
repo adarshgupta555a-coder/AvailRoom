@@ -16,6 +16,48 @@ export interface AdminOwnerSummary {
   liveSubscription: SubscriptionRecord | null;
 }
 
+export interface AdminOwnerPropertyItem {
+  id: string;
+  name: string;
+  addressLine1: string;
+  city: string | null;
+  state: string | null;
+  recordState: string;
+  roomCount: number;
+  createdAt: Date;
+}
+
+export interface AdminOwnerRoomItem {
+  id: string;
+  number: string;
+  floor: string | null;
+  asked_rent: string | null;
+  isAc: boolean;
+  attachedBathroom: boolean;
+  isFurnished: boolean;
+  recordState: string;
+  propertyId: string;
+  propertyName: string;
+}
+
+export interface AdminOwnerTenantItem {
+  id: string;
+  userId: string;
+  name: string;
+  email: string | null;
+  mobile_no: string;
+  portalEnabled: boolean;
+  isAadhaarVerified: boolean;
+  recordState: string;
+  createdAt: Date;
+  activeTenancy: {
+    id: string;
+    startsOn: Date;
+    roomNumber: string | null;
+    propertyName: string | null;
+  } | null;
+}
+
 export interface AdminOwnerDetail {
   id: string;
   name: string;
@@ -24,8 +66,12 @@ export interface AdminOwnerDetail {
   createdAt: Date;
   propertyCount: number;
   roomCount: number;
+  tenantCount: number;
   subscriptions: SubscriptionRecord[];
   payments: SubscriptionPaymentRecord[];
+  properties: AdminOwnerPropertyItem[];
+  rooms: AdminOwnerRoomItem[];
+  tenants: AdminOwnerTenantItem[];
 }
 
 export interface VerifyPaymentInput {

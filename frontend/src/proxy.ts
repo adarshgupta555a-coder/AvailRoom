@@ -55,10 +55,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
-  if (
-    (pathname === APP_ROUTES.LOGIN || pathname === APP_ROUTES.REGISTER) &&
-    token
-  ) {
+  if (pathname === APP_ROUTES.LOGIN && token) {
     const session = await verifyAccessTokenOnServer(token);
     if (session.status === "authenticated") {
       return NextResponse.redirect(

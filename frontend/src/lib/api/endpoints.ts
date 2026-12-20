@@ -1,10 +1,12 @@
 export const API_ENDPOINTS = {
   HEALTH: "/api/health",
   AUTH: {
-    REGISTER: "/api/v1/auth/register",
     LOGIN: "/api/v1/auth/login",
     LOGOUT: "/api/v1/auth/logout",
     ME: "/api/v1/auth/me",
+    CHANGE_PASSWORD: "/api/v1/auth/change-password",
+    FORGOT_PASSWORD: "/api/v1/auth/forgot-password",
+    RESET_PASSWORD: "/api/v1/auth/reset-password",
   },
   ADMIN: {
     OWNERS: "/api/v1/admin/owners",
@@ -39,5 +41,6 @@ export const API_ENDPOINTS = {
     LIST: "/api/v1/notifications",
     READ_ALL: "/api/v1/notifications/read-all",
     READ_ONE: (id: string) => `/api/v1/notifications/${id}/read`,
+    PREFERENCES: "/api/v1/notifications/preferences",
   },
 } as const;
