@@ -110,8 +110,10 @@ export const propertyIdParamSchema = z.object({
 });
 
 export const roomListQuerySchema = z.object({
+  propertyId: z.string().uuid().optional(),
   recordState: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
   occupancyStatus: z.enum(["OCCUPIED", "VACANT"]).optional(),
+  status: z.enum(["OCCUPIED", "VACANT"]).optional(),
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
 });

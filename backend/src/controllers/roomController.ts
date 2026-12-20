@@ -17,6 +17,7 @@ export interface RoomControllerDeps {
 }
 
 export interface RoomController {
+  listAllRooms: RequestHandler;
   listRooms: RequestHandler;
   getRoom: RequestHandler;
   createRoom: RequestHandler;
@@ -31,6 +32,28 @@ export interface RoomController {
 export const createRoomController = (
   deps: RoomControllerDeps
 ): RoomController => ({
+  listAllRooms: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const ownerId = resolveScopedOwnerId(
+      req.user,
+      typeof req.query.ownerId === "string" ? req.query.ownerId : undefined
+    );
+    const query = roomListQuerySchema.parse(req.query);
+    const result = await deps.roomService.listAllRooms?.(ownerId, {
+      propertyId: query.propertyId,
+      recordState: query.recordState,
+      occupancyStatus: query.occupancyStatus ?? query.status,
+      page: query.page,
+      limit: query.limit,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result?.items ?? [],
+      meta: result?.meta,
+    });
+  }),
+
   listRooms: asyncHandler(async (req, res) => {
     if (!req.user) throw unauthorized();
     const ownerId = resolveScopedOwnerId(

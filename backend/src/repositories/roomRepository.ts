@@ -79,6 +79,55 @@ const toRoomWithAvailability = (
 export const createRoomRepository = (
   prisma: PrismaClient
 ): IRoomRepository => ({
+  async listByOwner(filter: {
+    ownerId: string;
+    propertyId?: string | undefined;
+    recordState?: RecordState | undefined;
+    occupancyStatus?: RoomOccupancyStatus | undefined;
+    skip: number;
+    take: number;
+    asOfDate: Date;
+  }): Promise<{ items: RoomWithAvailability[]; total: number }> {
+    const occupancyFilter = currentOccupancyFilter(filter.asOfDate);
+    const where = {
+      owner_id: filter.ownerId,
+      ...(filter.propertyId ? { property_id: filter.propertyId } : {}),
+      ...(filter.recordState ? { recordState: filter.recordState } : {}),
+      ...(filter.occupancyStatus === "OCCUPIED"
+        ? { occupancies: { some: occupancyFilter } }
+        : filter.occupancyStatus === "VACANT"
+          ? { occupancies: { none: occupancyFilter } }
+          : {}),
+    };
+
+    const [rows, total] = await Promise.all([
+      prisma.room.findMany({
+        where,
+        include: {
+          occupancies: {
+            where: occupancyFilter,
+            select: {
+              id: true,
+              tenancyId: true,
+              startsOn: true,
+              endsOn: true,
+            },
+            take: 1,
+          },
+        },
+        orderBy: [{ createdAt: "desc" }, { number: "asc" }],
+        skip: filter.skip,
+        take: filter.take,
+      }),
+      prisma.room.count({ where }),
+    ]);
+
+    return {
+      items: rows.map(toRoomWithAvailability),
+      total,
+    };
+  },
+
   async listByPropertyForOwner(filter: {
     propertyId: string;
     ownerId: string;

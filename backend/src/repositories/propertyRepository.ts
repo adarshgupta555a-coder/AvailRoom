@@ -25,6 +25,7 @@ const toPropertyRecord = (row: {
   city: string | null;
   state: string | null;
   postalCode: string | null;
+  imageUrl?: string | null | undefined;
   recordState: RecordState;
   createdAt: Date;
   updatedAt: Date;
@@ -38,6 +39,7 @@ const toPropertyRecord = (row: {
   city: row.city,
   state: row.state,
   postalCode: row.postalCode,
+  imageUrl: row.imageUrl ?? null,
   recordState: row.recordState,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
@@ -174,6 +176,7 @@ export const createPropertyRepository = (
           city: input.city ?? null,
           state: input.state ?? null,
           postalCode: input.postalCode ?? null,
+          ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
         },
       });
 
@@ -212,6 +215,7 @@ export const createPropertyRepository = (
         ...(input.postalCode !== undefined
           ? { postalCode: input.postalCode }
           : {}),
+        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
       },
     });
 

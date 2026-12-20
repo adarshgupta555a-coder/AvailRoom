@@ -214,12 +214,26 @@ describe("Simple SOLID backend", () => {
       specRes.body.paths["/api/v1/jobs/monthly-billing/run"]
     ).toBeDefined();
 
-    // P3 Swagger fixes: PUT /tenants/{id}/login, no nonexistent /tenants/{id}/archive
+    // Swagger routes match implemented endpoints
     expect(specRes.body.paths["/api/v1/tenants/{id}/login"].put).toBeDefined();
     expect(
       specRes.body.paths["/api/v1/tenants/{id}/login"].patch
     ).toBeUndefined();
-    expect(specRes.body.paths["/api/v1/tenants/{id}/archive"]).toBeUndefined();
+    expect(
+      specRes.body.paths["/api/v1/tenants/{id}/archive"].post
+    ).toBeDefined();
+    expect(specRes.body.paths["/api/v1/rooms"].get).toBeDefined();
+    expect(specRes.body.paths["/api/v1/auth/refresh"].post).toBeDefined();
+    expect(
+      specRes.body.paths["/api/v1/auth/forgot-password"].post
+    ).toBeDefined();
+    expect(
+      specRes.body.paths["/api/v1/auth/reset-password"].post
+    ).toBeDefined();
+    expect(
+      specRes.body.paths["/api/v1/auth/change-password"].post
+    ).toBeDefined();
+    expect(specRes.body.paths["/api/v1/uploads"].post).toBeDefined();
 
     // Zod-generated request body schemas are wired across core modules
     const pathsWithBodies = [

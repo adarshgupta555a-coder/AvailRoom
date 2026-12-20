@@ -33,3 +33,8 @@ export const notFound = (message = "Resource not found") =>
 
 export const conflict = (message = "Resource conflict") =>
   new AppError(409, message, "CONFLICT");
+
+export const internalError = (
+  message = "Internal server error",
+  code = "INTERNAL_SERVER_ERROR"
+) => new AppError(500, message, code);

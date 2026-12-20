@@ -7,8 +7,12 @@ import {
 } from "../validators/adminValidator.js";
 import { auditLogQuerySchema } from "../validators/auditValidator.js";
 import {
+  changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
+  refreshTokenSchema,
   registerOwnerSchema,
+  resetPasswordSchema,
 } from "../validators/authValidator.js";
 import { dashboardSummaryQuerySchema } from "../validators/dashboardValidator.js";
 import {
@@ -274,6 +278,10 @@ export const createSwaggerSpec = (
   const requestSchemas: Record<string, JsonSchemaObject> = {
     RegisterOwnerRequest: zodToOpenApiSchema(registerOwnerSchema),
     LoginRequest: zodToOpenApiSchema(loginSchema),
+    RefreshTokenRequest: zodToOpenApiSchema(refreshTokenSchema),
+    ForgotPasswordRequest: zodToOpenApiSchema(forgotPasswordSchema),
+    ResetPasswordRequest: zodToOpenApiSchema(resetPasswordSchema),
+    ChangePasswordRequest: zodToOpenApiSchema(changePasswordSchema),
     SubmitSubscriptionPaymentRequest: zodToOpenApiSchema(
       submitSubscriptionPaymentSchema
     ),
@@ -856,6 +864,29 @@ export const createSwaggerSpec = (
     "/api/v1/auth/logout": {
       post: op("Auth", "Logout current authenticated session"),
     },
+    "/api/v1/auth/refresh": {
+      post: op("Auth", "Refresh access & refresh JWT tokens", {
+        public: true,
+        requestBodyRef: "RefreshTokenRequest",
+      }),
+    },
+    "/api/v1/auth/forgot-password": {
+      post: op("Auth", "Request password reset token", {
+        public: true,
+        requestBodyRef: "ForgotPasswordRequest",
+      }),
+    },
+    "/api/v1/auth/reset-password": {
+      post: op("Auth", "Reset password using token", {
+        public: true,
+        requestBodyRef: "ResetPasswordRequest",
+      }),
+    },
+    "/api/v1/auth/change-password": {
+      post: op("Auth", "Change authenticated user password", {
+        requestBodyRef: "ChangePasswordRequest",
+      }),
+    },
     "/api/v1/auth/me": {
       get: op("Auth", "Get authenticated user profile & permissions", {
         responseSchema: wrappedObjectEnvelope("user", "UserSummary"),
@@ -987,6 +1018,12 @@ export const createSwaggerSpec = (
         responseSchema: listEnvelope("Room", false),
       }),
     },
+    "/api/v1/rooms": {
+      get: op("Rooms", "List all owner rooms across properties", {
+        parameters: zodToQueryParams(roomListQuerySchema),
+        responseSchema: listEnvelope("Room"),
+      }),
+    },
     "/api/v1/rooms/{id}": {
       get: op("Rooms", "Get room detail with availability status", {
         parameters: [uuidParam("id", "Room ID")],
@@ -1032,6 +1069,12 @@ export const createSwaggerSpec = (
       put: op("Tenants", "Toggle portalEnabled or reset login password", {
         parameters: [uuidParam("id", "Tenant ID")],
         requestBodyRef: "UpdateTenantLoginRequest",
+        responseSchema: wrappedObjectEnvelope("tenant", "Tenant"),
+      }),
+    },
+    "/api/v1/tenants/{id}/archive": {
+      post: op("Tenants", "Soft-archive tenant and revoke portal login", {
+        parameters: [uuidParam("id", "Tenant ID")],
         responseSchema: wrappedObjectEnvelope("tenant", "Tenant"),
       }),
     },
@@ -1517,6 +1560,47 @@ export const createSwaggerSpec = (
           },
         ],
       }),
+    },
+    "/api/v1/uploads": {
+      post: {
+        tags: ["Uploads"],
+        summary: "Upload image or PDF receipt (multipart/form-data)",
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["file"],
+                properties: {
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Uploaded file URL",
+            content: {
+              "application/json": {
+                schema: dataEnvelope({
+                  type: "object",
+                  properties: {
+                    url: { type: "string" },
+                    filename: { type: "string" },
+                    mimeType: { type: "string" },
+                    size: { type: "integer" },
+                    storage: { type: "string", enum: ["local", "cloudinary"] },
+                  },
+                }),
+              },
+            },
+          },
+          "400": errResp,
+          "401": errResp,
+        },
+      },
     },
     "/api/v1/jobs/executions": {
       get: op("Background Jobs", "List background job execution logs", {

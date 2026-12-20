@@ -23,6 +23,7 @@ import { createSubscriptionController } from "./controllers/subscriptionControll
 import { createTenancyController } from "./controllers/tenancyController.js";
 import { createTenantController } from "./controllers/tenantController.js";
 import { createTenantPortalController } from "./controllers/tenantPortalController.js";
+import { createUploadController } from "./controllers/uploadController.js";
 import { createUtilityController } from "./controllers/utilityController.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import type { IAdminService } from "./interfaces/admin.js";
@@ -275,6 +276,7 @@ export const createContainer = (
     tokenService,
     rbacService,
     auditService,
+    emailSender,
   });
   const subscriptionService = createSubscriptionService({
     subscriptionRepo,
@@ -457,6 +459,12 @@ export const createContainer = (
   const jobController = createJobController({
     jobService,
   });
+  const uploadController = createUploadController({
+    cloudinaryCloudName: env.cloudinaryCloudName,
+    cloudinaryApiKey: env.cloudinaryApiKey,
+    cloudinaryApiSecret: env.cloudinaryApiSecret,
+    publicBaseUrl: env.publicBaseUrl,
+  });
   const routes = createAppRoutes({
     authController,
     subscriptionController,
@@ -478,6 +486,7 @@ export const createContainer = (
     exportController,
     notificationController,
     jobController,
+    uploadController,
     authenticate,
     requirePermission,
     requireAnyPermission,

@@ -19,6 +19,12 @@ export const createRoomRouter = (deps: RoomRouterDeps): Router => {
   router.use(deps.authenticate, requireRole("OWNER", "SUPER_ADMIN"));
 
   router.get(
+    "/",
+    deps.requirePermission("room.read"),
+    deps.roomController.listAllRooms
+  );
+
+  router.get(
     "/:roomId/utility-configs",
     deps.requirePermission("utility.read"),
     deps.utilityController.listRoomConfigs

@@ -49,7 +49,8 @@ export const createJwtVerifier = (secret: string): TokenVerifier => {
  */
 export const createJwtTokenService = (
   secret: string,
-  expiresIn = "1d"
+  expiresIn = "1d",
+  refreshExpiresIn = "30d"
 ): TokenService => {
   const verify = createJwtVerifier(secret);
 
@@ -66,6 +67,43 @@ export const createJwtTokenService = (
       });
     },
     verify,
+    signRefresh(payload: AuthUser): string {
+      const claims: Record<string, unknown> = {
+        role: payload.role,
+        tokenType: "refresh",
+        ...(payload.ownerId !== undefined ? { ownerId: payload.ownerId } : {}),
+      };
+
+      return jwt.sign(claims, secret, {
+        subject: payload.id,
+        expiresIn: refreshExpiresIn as NonNullable<
+          jwt.SignOptions["expiresIn"]
+        >,
+      });
+    },
+    verifyRefresh(token: string): AuthUser {
+      const decoded = jwt.verify(token, secret);
+      if (
+        typeof decoded === "string" ||
+        typeof decoded.sub !== "string" ||
+        decoded.tokenType !== "refresh"
+      ) {
+        throw new AppJwtError("Invalid refresh token");
+      }
+
+      const role = decoded.role as Roles;
+      if (!VALID_ROLES.has(role)) {
+        throw new AppJwtError("Invalid token role");
+      }
+
+      return {
+        id: decoded.sub,
+        role,
+        ...(typeof decoded.ownerId === "string"
+          ? { ownerId: decoded.ownerId }
+          : {}),
+      };
+    },
   };
 };
 

@@ -1,5 +1,5 @@
 import type { Logger } from "pino";
-import { notFound } from "../errors/appError.js";
+import { badRequest, notFound } from "../errors/appError.js";
 import type { InvoiceStatus } from "../generated/prisma/enums.js";
 import type { IAuditService } from "../interfaces/audit.js";
 import type {
@@ -85,6 +85,10 @@ export const createInvoiceService = (
       ? parseUtcDate(input.issueDate)
       : asOfDate;
     const dueDate = parseUtcDate(input.dueDate);
+
+    if (dueDate.getTime() < issueDate.getTime()) {
+      throw badRequest("dueDate must be on or after issueDate");
+    }
 
     const created = await deps.invoiceRepo.createDraftAtomically(
       ownerId,

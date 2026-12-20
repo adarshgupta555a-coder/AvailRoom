@@ -18,6 +18,7 @@ import type { SubscriptionController } from "../controllers/subscriptionControll
 import type { TenancyController } from "../controllers/tenancyController.js";
 import type { TenantController } from "../controllers/tenantController.js";
 import type { TenantPortalController } from "../controllers/tenantPortalController.js";
+import type { UploadController } from "../controllers/uploadController.js";
 import type { UtilityController } from "../controllers/utilityController.js";
 import { createAdminRouter } from "./adminRoutes.js";
 import { createAuditRouter } from "./auditRoutes.js";
@@ -40,6 +41,7 @@ import { createSubscriptionRouter } from "./subscriptionRoutes.js";
 import { createTenancyRouter } from "./tenancyRoutes.js";
 import { createTenantPortalRouter } from "./tenantPortalRoutes.js";
 import { createTenantRouter } from "./tenantRoutes.js";
+import { createUploadRouter } from "./uploadRoutes.js";
 import { createUtilityRouter } from "./utilityRoutes.js";
 
 export interface RouteMount {
@@ -68,6 +70,7 @@ export interface AppRoutesDeps {
   exportController: ExportController;
   notificationController: NotificationController;
   jobController: JobController;
+  uploadController?: UploadController | undefined;
   authenticate: RequestHandler;
   requirePermission: (code: string) => RequestHandler;
   requireAnyPermission: (codes: readonly string[]) => RequestHandler;
@@ -258,5 +261,16 @@ export const createAppRoutes = (deps: AppRoutesDeps): RouteMount[] => [
       requirePermission: deps.requirePermission,
     }),
   },
+  ...(deps.uploadController
+    ? [
+        {
+          path: "/api/v1/uploads",
+          router: createUploadRouter({
+            uploadController: deps.uploadController,
+            authenticate: deps.authenticate,
+          }),
+        },
+      ]
+    : []),
   ...(deps.extraRoutes ?? []),
 ];

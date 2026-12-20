@@ -23,6 +23,7 @@ const toExpenseRecord = (row: {
   paymentMethod: PaymentMethod;
   description: string | null;
   reference: string | null;
+  receiptImageUrl?: string | null | undefined;
   status: ExpenseStatus;
   voidedAt: Date | null;
   voidedById: string | null;
@@ -40,6 +41,7 @@ const toExpenseRecord = (row: {
   paymentMethod: row.paymentMethod,
   description: row.description,
   reference: row.reference,
+  receiptImageUrl: row.receiptImageUrl ?? null,
   status: row.status,
   voidedAt: row.voidedAt,
   voidedById: row.voidedById,
@@ -132,6 +134,9 @@ export const createExpenseRepository = (
           paymentMethod: data.paymentMethod,
           description: data.description,
           reference: data.reference,
+          ...(data.receiptImageUrl !== undefined
+            ? { receiptImageUrl: data.receiptImageUrl }
+            : {}),
           status: "ACTIVE",
         },
         include: { property: { select: { name: true } } },
@@ -179,6 +184,14 @@ export const createExpenseRepository = (
             : {}),
           ...(data.reference !== undefined
             ? { reference: data.reference }
+            : {}),
+          ...((data as { receiptImageUrl?: string | null | undefined })
+            .receiptImageUrl !== undefined
+            ? {
+                receiptImageUrl:
+                  (data as { receiptImageUrl?: string | null | undefined })
+                    .receiptImageUrl ?? null,
+              }
             : {}),
         },
         include: { property: { select: { name: true } } },

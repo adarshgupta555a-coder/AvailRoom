@@ -21,6 +21,7 @@ export interface TenantController {
   createTenant: RequestHandler;
   updateTenant: RequestHandler;
   updateTenantLogin: RequestHandler;
+  archiveTenant: RequestHandler;
 }
 
 /**
@@ -95,6 +96,18 @@ export const createTenantController = (
       id,
       body
     );
+
+    res.status(200).json({
+      success: true,
+      data: { tenant },
+    });
+  }),
+
+  archiveTenant: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const ownerId = resolveScopedOwnerId(req.user);
+    const { id } = uuidParamSchema.parse(req.params);
+    const tenant = await deps.tenantService.archiveTenant?.(ownerId, id);
 
     res.status(200).json({
       success: true,

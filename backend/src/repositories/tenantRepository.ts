@@ -328,6 +328,40 @@ export const createTenantRepository = (
     });
   },
 
+  archiveForOwner(tenantId: string, ownerId: string): Promise<TenantRecord> {
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.tenant.findFirst({
+        where: { id: tenantId, room_owner_user_id: ownerId },
+        select: { id: true, recordState: true },
+      });
+      if (!existing) {
+        throw notFound("Tenant not found");
+      }
+      if (existing.recordState === "ARCHIVED") {
+        throw conflict("Tenant is already archived");
+      }
+
+      const activeTenancy = await tx.tenancy.findFirst({
+        where: { tenantId: existing.id, ownerId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (activeTenancy) {
+        throw conflict("Cannot archive tenant with an active tenancy");
+      }
+
+      const updated = await tx.tenant.update({
+        where: { id: existing.id },
+        data: {
+          recordState: "ARCHIVED",
+          portalEnabled: false,
+        },
+        include: { loginUser: { select: loginUserSelect } },
+      });
+
+      return toTenantRecord(updated);
+    });
+  },
+
   async isPortalActiveForUser(userId: string): Promise<boolean> {
     const tenant = await prisma.tenant.findUnique({
       where: { user_id: userId },

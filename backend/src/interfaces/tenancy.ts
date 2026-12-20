@@ -31,10 +31,10 @@ export interface TenantMemberRecord {
   dateOfBirth: Date | null;
   birthYear: number | null;
   gender: string | null;
-  aadhaar_address: string | null;
-  aadhaar_number: string | null;
+  aadhaar_address?: string | null | undefined;
+  aadhaar_number?: string | null | undefined;
   is_aadhaar_verified: boolean;
-  aadhaar_image: string | null;
+  aadhaar_image?: string | null | undefined;
   relationship: string | null;
   joinedOn: Date;
   leftOn: Date | null;
@@ -63,6 +63,13 @@ export interface TenancyCheckoutRecord {
   createdAt: Date;
 }
 
+export interface ActiveRentTermSummary {
+  id: string;
+  monthlyRent: string;
+  effectiveFrom: Date;
+  effectiveTo: Date | null;
+}
+
 export interface TenancyRecord {
   id: string;
   tenantId: string;
@@ -72,6 +79,8 @@ export interface TenancyRecord {
   status: TenancyStatus;
   checkedOutAt: Date | null;
   checkoutReason: string | null;
+  currentMonthlyRent?: string | null | undefined;
+  activeRentTerm?: ActiveRentTermSummary | null | undefined;
   createdAt: Date;
   updatedAt: Date;
 }

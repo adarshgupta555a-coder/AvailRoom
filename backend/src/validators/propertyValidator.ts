@@ -16,6 +16,7 @@ export const createPropertySchema = z.object({
   city: z.string().trim().max(100).nullable().optional(),
   state: z.string().trim().max(100).nullable().optional(),
   postalCode: z.string().trim().max(20).nullable().optional(),
+  imageUrl: z.string().trim().max(500).nullable().optional(),
 });
 
 export const updatePropertySchema = createPropertySchema

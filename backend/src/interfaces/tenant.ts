@@ -120,6 +120,7 @@ export interface ITenantRepository {
       passwordHash?: string | undefined;
     }
   ): Promise<TenantRecord>;
+  archiveForOwner?(tenantId: string, ownerId: string): Promise<TenantRecord>;
   isPortalActiveForUser(userId: string): Promise<boolean>;
 }
 
@@ -148,4 +149,5 @@ export interface ITenantService {
     tenantId: string,
     input: UpdateTenantLoginInput
   ): Promise<TenantRecord>;
+  archiveTenant?(ownerId: string, tenantId: string): Promise<TenantRecord>;
 }

@@ -1,3 +1,4 @@
+import path from "node:path";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Application, type RequestHandler } from "express";
@@ -57,6 +58,14 @@ export const createApp = (deps: AppDeps): Application => {
   app.use(cookieParser());
   app.use(express.json({ limit: "10kb" }));
   app.use(express.urlencoded({ extended: true, limit: "10kb" }));
+  app.use(
+    "/uploads",
+    (_req, res, next) => {
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      next();
+    },
+    express.static(path.resolve(process.cwd(), "uploads"))
+  );
 
   if (deps.rateLimiter) {
     app.use("/api", deps.rateLimiter);

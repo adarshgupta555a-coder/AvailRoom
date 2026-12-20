@@ -41,5 +41,29 @@ export const loginSchema = z
     password: data.password,
   }));
 
+export const forgotPasswordSchema = z.object({
+  identifier: z.string().trim().min(1, "Email or mobile number is required"),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(16, "Valid reset token is required"),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z
+    .string()
+    .min(8, "New password must be at least 8 characters")
+    .max(128),
+});
+
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().trim().min(10).optional(),
+});
+
 export type RegisterOwnerBody = z.infer<typeof registerOwnerSchema>;
 export type LoginBody = z.infer<typeof loginSchema>;

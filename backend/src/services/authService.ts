@@ -1,4 +1,10 @@
-import { conflict, forbidden, unauthorized } from "../errors/appError.js";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  unauthorized,
+} from "../errors/appError.js";
 import type { IAuditService } from "../interfaces/audit.js";
 import type {
   AuthResult,
@@ -9,6 +15,7 @@ import type {
   PublicUser,
   RegisterOwnerInput,
 } from "../interfaces/auth.js";
+import type { EmailSender } from "../interfaces/notification.js";
 import type { IRbacService } from "../interfaces/rbac.js";
 import type {
   AuthUser,
@@ -22,7 +29,11 @@ export interface AuthServiceDeps {
   tokenService: TokenService;
   rbacService: IRbacService;
   auditService: IAuditService;
+  emailSender?: EmailSender | undefined;
 }
+
+const hashResetToken = (token: string): string =>
+  createHash("sha256").update(token).digest("hex");
 
 const toPublicUser = (record: PublicUser): PublicUser => ({
   id: record.id,
@@ -62,6 +73,10 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
       user.role
     );
     const token = deps.tokenService.sign({ id: user.id, role: user.role });
+    const refreshToken = deps.tokenService.signRefresh?.({
+      id: user.id,
+      role: user.role,
+    });
 
     await deps.auditService.record({
       actorId: user.id,
@@ -79,6 +94,7 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
     return {
       user,
       token,
+      ...(refreshToken ? { refreshToken } : {}),
       permissions: [...permissions],
     };
   },
@@ -115,6 +131,7 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
       record.role
     );
     const token = deps.tokenService.sign(tokenPayload);
+    const refreshToken = deps.tokenService.signRefresh?.(tokenPayload);
 
     await deps.auditService.record({
       actorId: record.id,
@@ -126,8 +143,144 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
     return {
       user: toPublicUser(record),
       token,
+      ...(refreshToken ? { refreshToken } : {}),
       permissions: [...permissions],
     };
+  },
+
+  async refresh(refreshToken: string): Promise<AuthResult> {
+    if (!deps.tokenService.verifyRefresh) {
+      throw unauthorized("Refresh tokens are not enabled");
+    }
+    const decoded = deps.tokenService.verifyRefresh(refreshToken);
+    const record = deps.userRepo.findAuthById
+      ? await deps.userRepo.findAuthById(decoded.id)
+      : null;
+    if (!record) {
+      throw unauthorized("User account not found");
+    }
+
+    const tokenPayload: AuthUser = {
+      id: record.id,
+      role: record.role,
+    };
+
+    if (record.role === "TENANT") {
+      const tenant = record.primaryTenantProfile;
+      if (!tenant || !tenant.portalEnabled || tenant.recordState !== "ACTIVE") {
+        throw forbidden("Tenant portal access is disabled");
+      }
+      tokenPayload.ownerId = tenant.room_owner_user_id;
+    }
+
+    const permissions = await deps.rbacService.getPermissions(
+      record.id,
+      record.role
+    );
+    const nextToken = deps.tokenService.sign(tokenPayload);
+    const nextRefreshToken = deps.tokenService.signRefresh?.(tokenPayload);
+
+    return {
+      user: toPublicUser(record),
+      token: nextToken,
+      ...(nextRefreshToken ? { refreshToken: nextRefreshToken } : {}),
+      permissions: [...permissions],
+    };
+  },
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    const record = deps.userRepo.findAuthById
+      ? await deps.userRepo.findAuthById(userId)
+      : null;
+    if (!record) {
+      throw unauthorized("User account not found");
+    }
+
+    const matches = await deps.passwordHasher.verify(
+      record.password,
+      currentPassword
+    );
+    if (!matches) {
+      throw unauthorized("Current password is incorrect");
+    }
+
+    const newHash = await deps.passwordHasher.hash(newPassword);
+    await deps.userRepo.updatePassword?.(userId, newHash);
+
+    await deps.auditService.record({
+      actorId: userId,
+      action: "UPDATE",
+      entityType: "USER",
+      entityId: userId,
+      reason: "Password changed by user",
+    });
+  },
+
+  async forgotPassword(identifier: string): Promise<{ requested: true }> {
+    const record = await deps.userRepo.findAuthByIdentifier(identifier);
+    if (!record) {
+      return { requested: true };
+    }
+
+    if (record.role === "TENANT") {
+      const tenant = record.primaryTenantProfile;
+      if (!tenant || !tenant.portalEnabled || tenant.recordState !== "ACTIVE") {
+        return { requested: true };
+      }
+    }
+
+    const rawToken = randomBytes(24).toString("hex");
+    const tokenHash = hashResetToken(rawToken);
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    await deps.userRepo.createPasswordResetToken?.(
+      record.id,
+      tokenHash,
+      expiresAt
+    );
+
+    if (record.email && deps.emailSender) {
+      await deps.emailSender
+        .sendEmail({
+          to: record.email,
+          subject: "Avail Rent Password Reset",
+          text: `Use this reset token within 15 minutes to reset your password: ${rawToken}`,
+        })
+        .catch(() => undefined);
+    }
+
+    await deps.auditService.record({
+      actorId: record.id,
+      action: "UPDATE",
+      entityType: "PASSWORD_RESET",
+      entityId: record.id,
+      reason: "Password reset requested",
+    });
+
+    return { requested: true };
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    const tokenHash = hashResetToken(token);
+    const newHash = await deps.passwordHasher.hash(newPassword);
+    const userId = await deps.userRepo.consumePasswordResetToken?.(
+      tokenHash,
+      newHash
+    );
+    if (!userId) {
+      throw badRequest("Invalid or expired password reset token");
+    }
+
+    await deps.auditService.record({
+      actorId: userId,
+      action: "UPDATE",
+      entityType: "PASSWORD_RESET",
+      entityId: userId,
+      reason: "Password reset completed",
+    });
   },
 
   async getMe(userId: string): Promise<MeResult> {

@@ -107,18 +107,59 @@ const toTenancyRecord = (row: {
   checkoutReason: string | null;
   createdAt: Date;
   updatedAt: Date;
-}): TenancyRecord => ({
-  id: row.id,
-  tenantId: row.tenantId,
-  ownerId: row.ownerId,
-  startsOn: row.startsOn,
-  endsOn: row.endsOn,
-  status: row.status,
-  checkedOutAt: row.checkedOutAt,
-  checkoutReason: row.checkoutReason,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-});
+  rentTerms?: Array<{
+    id: string;
+    monthlyRent: { toFixed(d?: number): string };
+    effectiveFrom: Date;
+    effectiveTo: Date | null;
+  }>;
+}): TenancyRecord => {
+  const todayUtc = new Date();
+  const todayDate = new Date(
+    Date.UTC(
+      todayUtc.getUTCFullYear(),
+      todayUtc.getUTCMonth(),
+      todayUtc.getUTCDate()
+    )
+  );
+  const terms = row.rentTerms ?? [];
+  const activeTerm =
+    terms.find(
+      (t) =>
+        t.effectiveFrom <= todayDate &&
+        (t.effectiveTo === null || t.effectiveTo > todayDate)
+    ) ??
+    terms[0] ??
+    null;
+
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    ownerId: row.ownerId,
+    startsOn: row.startsOn,
+    endsOn: row.endsOn,
+    status: row.status,
+    checkedOutAt: row.checkedOutAt,
+    checkoutReason: row.checkoutReason,
+    ...(terms.length > 0
+      ? {
+          currentMonthlyRent: activeTerm
+            ? activeTerm.monthlyRent.toFixed(2)
+            : null,
+          activeRentTerm: activeTerm
+            ? {
+                id: activeTerm.id,
+                monthlyRent: activeTerm.monthlyRent.toFixed(2),
+                effectiveFrom: activeTerm.effectiveFrom,
+                effectiveTo: activeTerm.effectiveTo,
+              }
+            : null,
+        }
+      : {}),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+};
 
 /**
  * Data Access Layer for Tenancies, Members, RentTerms, RoomTransfers, and Checkout.
@@ -142,6 +183,17 @@ export const createTenancyRepository = (
     const [rows, total] = await Promise.all([
       prisma.tenancy.findMany({
         where,
+        include: {
+          rentTerms: {
+            select: {
+              id: true,
+              monthlyRent: true,
+              effectiveFrom: true,
+              effectiveTo: true,
+            },
+            orderBy: { effectiveFrom: "desc" },
+          },
+        },
         orderBy: { createdAt: "desc" },
         skip: filter.skip,
         take: filter.take,
@@ -167,7 +219,26 @@ export const createTenancyRepository = (
           orderBy: { startsOn: "asc" },
         },
         rentTerms: { orderBy: { effectiveFrom: "desc" } },
-        members: { orderBy: { joinedOn: "asc" } },
+        members: {
+          select: {
+            id: true,
+            tenancyId: true,
+            name: true,
+            mobile: true,
+            email: true,
+            address: true,
+            dateOfBirth: true,
+            birthYear: true,
+            gender: true,
+            is_aadhaar_verified: true,
+            relationship: true,
+            joinedOn: true,
+            leftOn: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { joinedOn: "asc" },
+        },
         roomTransfers: { orderBy: { transferOn: "desc" } },
         tenancyCheckout: true,
       },

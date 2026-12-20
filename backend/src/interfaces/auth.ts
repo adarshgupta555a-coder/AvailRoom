@@ -43,6 +43,7 @@ export interface CreateOwnerUserData {
 export interface AuthResult {
   user: PublicUser;
   token: string;
+  refreshToken?: string | undefined;
   permissions: string[];
 }
 
@@ -54,16 +55,35 @@ export interface MeResult {
 export interface IUserRepository {
   findById(id: string): Promise<PublicUser | null>;
   findAuthByIdentifier(identifier: string): Promise<UserWithAuthRecord | null>;
+  findAuthById?(id: string): Promise<UserWithAuthRecord | null>;
   existsByEmailOrMobile(
     email: string | undefined,
     mobile_no: string
   ): Promise<{ emailExists: boolean; mobileExists: boolean }>;
   createOwnerWithDefaultRole(data: CreateOwnerUserData): Promise<PublicUser>;
+  updatePassword?(userId: string, passwordHash: string): Promise<void>;
+  createPasswordResetToken?(
+    userId: string,
+    tokenHash: string,
+    expiresAt: Date
+  ): Promise<void>;
+  consumePasswordResetToken?(
+    tokenHash: string,
+    newPasswordHash: string
+  ): Promise<string | null>;
 }
 
 export interface IAuthService {
   registerOwner(input: RegisterOwnerInput): Promise<AuthResult>;
   login(input: LoginInput): Promise<AuthResult>;
+  refresh?(refreshToken: string): Promise<AuthResult>;
+  changePassword?(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<void>;
+  forgotPassword?(identifier: string): Promise<{ requested: true }>;
+  resetPassword?(token: string, newPassword: string): Promise<void>;
   getMe(userId: string): Promise<MeResult>;
   logout(userId: string): Promise<void>;
 }

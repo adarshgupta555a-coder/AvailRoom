@@ -16,4 +16,6 @@ export type TokenVerifier = (token: string) => Promise<AuthUser> | AuthUser;
 export interface TokenService {
   sign(payload: AuthUser): string;
   verify: TokenVerifier;
+  signRefresh?: ((payload: AuthUser) => string) | undefined;
+  verifyRefresh?: ((token: string) => AuthUser) | undefined;
 }

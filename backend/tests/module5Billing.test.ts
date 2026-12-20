@@ -1320,6 +1320,7 @@ describe("Module 5 — Utilities, Invoices, Partial Payments & Security Deposits
         tenancyId: TENANCY_MAY,
         billingYear: 2026,
         billingMonth: 5,
+        issueDate: "2026-05-01",
         dueDate: "2026-05-05",
       });
     expect(dupInv.status).toBe(409);

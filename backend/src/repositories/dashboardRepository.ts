@@ -21,6 +21,195 @@ export const createDashboardRepository = (
       Date.UTC(input.billingYear, input.billingMonth, 1)
     );
 
+    const hasSqlAggregates =
+      typeof prisma.room.count === "function" &&
+      typeof prisma.occupancy?.count === "function" &&
+      typeof prisma.invoice.aggregate === "function" &&
+      typeof prisma.payment.aggregate === "function" &&
+      typeof prisma.paymentAllocation?.aggregate === "function" &&
+      typeof prisma.depositTransaction?.groupBy === "function";
+
+    if (hasSqlAggregates) {
+      const [
+        activeProperties,
+        archivedProperties,
+        totalActiveRooms,
+        occupiedRooms,
+        activeTenancies,
+        monthlyBilledAgg,
+        totalIssuedAgg,
+        totalAllocatedAgg,
+        overdueCandidates,
+        monthlyCollectedAgg,
+        depositTxnGroups,
+      ] = await Promise.all([
+        prisma.property.count({
+          where: { owner_id: input.ownerId, recordState: "ACTIVE" },
+        }),
+        prisma.property.count({
+          where: { owner_id: input.ownerId, recordState: "ARCHIVED" },
+        }),
+        prisma.room.count({
+          where: { owner_id: input.ownerId, recordState: "ACTIVE" },
+        }),
+        prisma.occupancy.count({
+          where: {
+            ownerId: input.ownerId,
+            room: { recordState: "ACTIVE" },
+            ...currentOccupancyFilter(input.asOfDate),
+          },
+        }),
+        prisma.tenancy.count({
+          where: { ownerId: input.ownerId, status: "ACTIVE" },
+        }),
+        prisma.invoice.aggregate({
+          where: {
+            tenancy: { ownerId: input.ownerId },
+            status: "ISSUED",
+            billingYear: input.billingYear,
+            billingMonth: input.billingMonth,
+          },
+          _sum: { totalAmount: true },
+        }),
+        prisma.invoice.aggregate({
+          where: {
+            tenancy: { ownerId: input.ownerId },
+            status: "ISSUED",
+          },
+          _sum: { totalAmount: true },
+        }),
+        prisma.paymentAllocation.aggregate({
+          where: {
+            payment: { status: "POSTED" },
+            invoiceItem: {
+              invoice: {
+                tenancy: { ownerId: input.ownerId },
+                status: "ISSUED",
+              },
+            },
+          },
+          _sum: { amount: true },
+        }),
+        prisma.invoice.findMany({
+          where: {
+            tenancy: { ownerId: input.ownerId },
+            status: "ISSUED",
+            dueDate: { lt: input.asOfDate },
+          },
+          select: {
+            id: true,
+            totalAmount: true,
+            items: {
+              select: {
+                paymentAllocations: {
+                  where: { payment: { status: "POSTED" } },
+                  select: { amount: true },
+                },
+              },
+            },
+          },
+        }),
+        prisma.payment.aggregate({
+          where: {
+            tenancy: { ownerId: input.ownerId },
+            status: "POSTED",
+            paidOn: { gte: monthStart, lt: monthEnd },
+          },
+          _sum: { amount: true },
+        }),
+        prisma.depositTransaction.groupBy({
+          by: ["type"],
+          where: {
+            deposit: {
+              tenancy: { ownerId: input.ownerId },
+              status: { not: "SETTLED" },
+              settlement: null,
+            },
+          },
+          _sum: { amount: true },
+        }),
+      ]);
+
+      const vacantRooms = Math.max(0, totalActiveRooms - occupiedRooms);
+      const monthlyBilledPaise = monthlyBilledAgg._sum.totalAmount
+        ? toPaise(monthlyBilledAgg._sum.totalAmount.toFixed(2))
+        : 0;
+      const totalIssuedPaise = totalIssuedAgg._sum.totalAmount
+        ? toPaise(totalIssuedAgg._sum.totalAmount.toFixed(2))
+        : 0;
+      const totalAllocatedPaise = totalAllocatedAgg._sum.amount
+        ? toPaise(totalAllocatedAgg._sum.amount.toFixed(2))
+        : 0;
+      const totalOutstandingPaise = Math.max(
+        0,
+        totalIssuedPaise - totalAllocatedPaise
+      );
+
+      let overdueReceivablesPaise = 0;
+      let overdueInvoiceCount = 0;
+      for (const inv of overdueCandidates) {
+        const invTotalPaise = toPaise(inv.totalAmount.toFixed(2));
+        const invPaidPaise = sumPaise(
+          inv.items.flatMap((item) =>
+            item.paymentAllocations.map((alloc) =>
+              toPaise(alloc.amount.toFixed(2))
+            )
+          )
+        );
+        const invOutstandingPaise = Math.max(0, invTotalPaise - invPaidPaise);
+        if (invOutstandingPaise > 0) {
+          overdueReceivablesPaise += invOutstandingPaise;
+          overdueInvoiceCount += 1;
+        }
+      }
+
+      const monthlyCollectedPaise = monthlyCollectedAgg._sum.amount
+        ? toPaise(monthlyCollectedAgg._sum.amount.toFixed(2))
+        : 0;
+
+      let securityDepositsHeldPaise = 0;
+      for (const grp of depositTxnGroups) {
+        const sumAmt = grp._sum.amount
+          ? toPaise(grp._sum.amount.toFixed(2))
+          : 0;
+        if (grp.type === "RECEIVED") {
+          securityDepositsHeldPaise += sumAmt;
+        } else {
+          securityDepositsHeldPaise -= sumAmt;
+        }
+      }
+      securityDepositsHeldPaise = Math.max(0, securityDepositsHeldPaise);
+
+      return {
+        ownerId: input.ownerId,
+        asOfDate: input.asOfDate,
+        billingPeriod: {
+          billingYear: input.billingYear,
+          billingMonth: input.billingMonth,
+        },
+        properties: {
+          active: activeProperties,
+          archived: archivedProperties,
+        },
+        rooms: {
+          totalActive: totalActiveRooms,
+          occupied: occupiedRooms,
+          vacant: vacantRooms,
+        },
+        tenancies: {
+          active: activeTenancies,
+        },
+        financials: {
+          monthlyBilledAmount: fromPaise(monthlyBilledPaise),
+          monthlyCollectedAmount: fromPaise(monthlyCollectedPaise),
+          totalOutstandingAmount: fromPaise(totalOutstandingPaise),
+          overdueReceivablesAmount: fromPaise(overdueReceivablesPaise),
+          overdueInvoiceCount,
+          securityDepositsHeldAmount: fromPaise(securityDepositsHeldPaise),
+        },
+      };
+    }
+
     const [
       activeProperties,
       archivedProperties,

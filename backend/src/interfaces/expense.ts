@@ -16,6 +16,7 @@ export interface ExpenseRecord {
   paymentMethod: PaymentMethod;
   description: string | null;
   reference: string | null;
+  receiptImageUrl?: string | null | undefined;
   status: ExpenseStatus;
   voidedAt: Date | null;
   voidedById: string | null;
@@ -32,6 +33,7 @@ export interface CreateExpenseInput {
   paymentMethod: PaymentMethod;
   description?: string | undefined;
   reference?: string | undefined;
+  receiptImageUrl?: string | null | undefined;
 }
 
 export interface UpdateExpenseInput {
@@ -42,6 +44,7 @@ export interface UpdateExpenseInput {
   paymentMethod?: PaymentMethod | undefined;
   description?: string | null | undefined;
   reference?: string | null | undefined;
+  receiptImageUrl?: string | null | undefined;
 }
 
 export interface IExpenseRepository {
@@ -69,6 +72,7 @@ export interface IExpenseRepository {
       paymentMethod: PaymentMethod;
       description: string | null;
       reference: string | null;
+      receiptImageUrl?: string | null | undefined;
     }
   ): Promise<ExpenseRecord>;
   updateActiveForOwner(
@@ -82,6 +86,7 @@ export interface IExpenseRepository {
       paymentMethod?: PaymentMethod | undefined;
       description?: string | null | undefined;
       reference?: string | null | undefined;
+      receiptImageUrl?: string | null | undefined;
     }
   ): Promise<{ before: ExpenseRecord; after: ExpenseRecord }>;
   voidForOwner(

@@ -115,7 +115,7 @@ export const createInvoiceRepository = (
   prisma: PrismaClient
 ): IInvoiceRepository => ({
   async listByOwner(filter) {
-    const where = {
+    const baseWhere = {
       tenancy: { ownerId: filter.ownerId },
       ...(filter.tenancyId ? { tenancyId: filter.tenancyId } : {}),
       ...(filter.billingYear !== undefined
@@ -127,32 +127,66 @@ export const createInvoiceRepository = (
       ...(filter.status ? { status: filter.status } : {}),
     };
 
-    const rows = await prisma.invoice.findMany({
-      where,
-      include: {
-        items: {
-          include: {
-            paymentAllocations: {
-              select: { amount: true, payment: { select: { status: true } } },
-            },
+    const orderBy = [
+      { billingYear: "desc" as const },
+      { billingMonth: "desc" as const },
+      { createdAt: "desc" as const },
+    ];
+
+    const include = {
+      items: {
+        include: {
+          paymentAllocations: {
+            select: { amount: true, payment: { select: { status: true } } },
           },
         },
       },
-      orderBy: [
-        { billingYear: "desc" },
-        { billingMonth: "desc" },
-        { createdAt: "desc" },
-      ],
+    };
+
+    if (!filter.overdueOnly) {
+      const canCount = typeof prisma.invoice.count === "function";
+      const [rows, counted] = await Promise.all([
+        prisma.invoice.findMany({
+          where: baseWhere,
+          include,
+          orderBy,
+          skip: filter.skip,
+          take: filter.take,
+        }),
+        canCount
+          ? prisma.invoice.count({ where: baseWhere })
+          : Promise.resolve(-1),
+      ]);
+
+      const items = rows.map((row) =>
+        toSummary(buildInvoiceDetail(row, filter.asOfDate))
+      );
+      return {
+        items,
+        total: counted >= 0 ? counted : items.length,
+      };
+    }
+
+    // For overdueOnly, narrow at SQL level to ISSUED invoices with dueDate < asOfDate
+    const overdueWhere = {
+      ...baseWhere,
+      status: "ISSUED" as const,
+      dueDate: { lt: filter.asOfDate },
+    };
+
+    const candidateRows = await prisma.invoice.findMany({
+      where: overdueWhere,
+      include,
+      orderBy,
     });
 
-    const summaries = rows
+    const overdueSummaries = candidateRows
       .map((row) => toSummary(buildInvoiceDetail(row, filter.asOfDate)))
-      .filter((inv) => (filter.overdueOnly ? inv.isOverdue === true : true));
+      .filter((inv) => inv.isOverdue === true);
 
-    const paged = summaries.slice(filter.skip, filter.skip + filter.take);
     return {
-      items: paged,
-      total: summaries.length,
+      items: overdueSummaries.slice(filter.skip, filter.skip + filter.take),
+      total: overdueSummaries.length,
     };
   },
 

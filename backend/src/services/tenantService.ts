@@ -217,4 +217,29 @@ export const createTenantService = (
 
     return updated;
   },
+
+  async archiveTenant(
+    ownerId: string,
+    tenantId: string
+  ): Promise<TenantRecord> {
+    if (!deps.tenantRepo.archiveForOwner) {
+      throw notFound("Tenant archive is not supported");
+    }
+    const archived = await deps.tenantRepo.archiveForOwner(tenantId, ownerId);
+
+    await deps.auditService.record({
+      actorId: ownerId,
+      action: "UPDATE",
+      entityType: "TENANT",
+      entityId: archived.id,
+      oldValues: { recordState: "ACTIVE" },
+      newValues: {
+        recordState: archived.recordState,
+        portalEnabled: archived.portalEnabled,
+      },
+      reason: "Tenant archived and portal login revoked",
+    });
+
+    return archived;
+  },
 });

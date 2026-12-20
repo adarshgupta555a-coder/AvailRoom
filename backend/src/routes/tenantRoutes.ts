@@ -41,6 +41,11 @@ export const createTenantRouter = (deps: TenantRouterDeps): Router => {
     deps.requirePermission("tenancy.update"),
     deps.tenantController.updateTenantLogin
   );
+  router.post(
+    "/:id/archive",
+    deps.requirePermission("tenancy.update"),
+    deps.tenantController.archiveTenant
+  );
 
   return router;
 };

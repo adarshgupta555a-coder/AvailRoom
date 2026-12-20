@@ -18,6 +18,22 @@ export const createAuthRouter = (deps: AuthRouterDeps): Router => {
 
   router.post("/register", ...limitMiddleware, deps.authController.register);
   router.post("/login", ...limitMiddleware, deps.authController.login);
+  router.post("/refresh", ...limitMiddleware, deps.authController.refresh);
+  router.post(
+    "/forgot-password",
+    ...limitMiddleware,
+    deps.authController.forgotPassword
+  );
+  router.post(
+    "/reset-password",
+    ...limitMiddleware,
+    deps.authController.resetPassword
+  );
+  router.post(
+    "/change-password",
+    deps.authenticate,
+    deps.authController.changePassword
+  );
   router.post("/logout", deps.authController.logout);
   router.get("/me", deps.authenticate, deps.authController.me);
 

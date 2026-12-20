@@ -11,6 +11,7 @@ export interface PropertyRecord {
   city: string | null;
   state: string | null;
   postalCode: string | null;
+  imageUrl?: string | null | undefined;
   recordState: RecordState;
   createdAt: Date;
   updatedAt: Date;
@@ -39,6 +40,7 @@ export interface CreatePropertyInput {
   city?: string | null | undefined;
   state?: string | null | undefined;
   postalCode?: string | null | undefined;
+  imageUrl?: string | null | undefined;
 }
 
 export interface UpdatePropertyInput {
@@ -49,6 +51,7 @@ export interface UpdatePropertyInput {
   city?: string | null | undefined;
   state?: string | null | undefined;
   postalCode?: string | null | undefined;
+  imageUrl?: string | null | undefined;
 }
 
 export interface CreateElectricityRateInput {

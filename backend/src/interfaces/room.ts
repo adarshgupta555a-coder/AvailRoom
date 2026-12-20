@@ -56,6 +56,15 @@ export interface UpdateRoomInput {
 }
 
 export interface IRoomRepository {
+  listByOwner?(filter: {
+    ownerId: string;
+    propertyId?: string | undefined;
+    recordState?: RecordState | undefined;
+    occupancyStatus?: RoomOccupancyStatus | undefined;
+    skip: number;
+    take: number;
+    asOfDate: Date;
+  }): Promise<{ items: RoomWithAvailability[]; total: number }>;
   listByPropertyForOwner(filter: {
     propertyId: string;
     ownerId: string;
@@ -93,6 +102,16 @@ export interface IRoomRepository {
 }
 
 export interface IRoomService {
+  listAllRooms?(
+    ownerId: string,
+    query: {
+      propertyId?: string | undefined;
+      recordState?: RecordState | undefined;
+      occupancyStatus?: RoomOccupancyStatus | undefined;
+      page?: number | undefined;
+      limit?: number | undefined;
+    }
+  ): Promise<{ items: RoomWithAvailability[]; meta: PaginationMeta }>;
   listRooms(
     ownerId: string,
     propertyId: string,

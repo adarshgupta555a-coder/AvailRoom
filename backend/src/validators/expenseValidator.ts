@@ -17,6 +17,7 @@ export const createExpenseSchema = z.object({
   paymentMethod: z.enum(["CASH", "UPI", "BANK_TRANSFER", "OTHER"]),
   description: z.string().trim().max(500).optional(),
   reference: z.string().trim().max(120).optional(),
+  receiptImageUrl: z.string().trim().max(500).nullable().optional(),
 });
 
 export const updateExpenseSchema = z
@@ -30,6 +31,7 @@ export const updateExpenseSchema = z
     paymentMethod: z.enum(["CASH", "UPI", "BANK_TRANSFER", "OTHER"]).optional(),
     description: z.string().trim().max(500).nullable().optional(),
     reference: z.string().trim().max(120).nullable().optional(),
+    receiptImageUrl: z.string().trim().max(500).nullable().optional(),
   })
   .refine((d) => Object.values(d).some((v) => v !== undefined), {
     message: "Provide at least one field to update",

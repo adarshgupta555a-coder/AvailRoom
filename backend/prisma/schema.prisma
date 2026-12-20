@@ -190,6 +190,7 @@ model User {
   voidedExpenses       Expense[]                 @relation("ExpenseVoider")
   notificationPref     NotificationPreference?
   deviceTokens         DeviceToken[]
+  passwordResetTokens  PasswordResetToken[]
   notifications        Notification[]            @relation("NotificationRecipient")
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -332,6 +333,7 @@ model Property {
   city         String?
   state        String?
   postalCode   String?
+  imageUrl     String?
   recordState  RecordState               @default(ACTIVE)
   owner        User                      @relation("PropertyOwner", fields: [owner_id], references: [id], onDelete: Restrict)
   rooms        Room[]
@@ -468,6 +470,8 @@ model Occupancy {
 
   @@index([tenancyId, startsOn])
   @@index([roomId, startsOn])
+  @@index([ownerId, startsOn, endsOn])
+  @@index([roomId, endsOn])
   @@map("occupancy")
 }
 
@@ -603,6 +607,8 @@ model Invoice {
 
   @@unique([tenancyId, billingYear, billingMonth])
   @@index([dueDate, status])
+  @@index([status, billingYear, billingMonth])
+  @@index([tenancyId, status])
   @@map("invoice")
 }
 
@@ -650,9 +656,10 @@ model Expense {
   amount        Decimal         @db.Decimal(14, 2)
   incurredOn    DateTime        @db.Date
   paymentMethod PaymentMethod
-  description   String?
-  reference     String?
-  status        ExpenseStatus   @default(ACTIVE)
+  description     String?
+  reference       String?
+  receiptImageUrl String?
+  status          ExpenseStatus   @default(ACTIVE)
   voidedAt      DateTime?       @db.Timestamptz(3)
   voidedById    String?         @db.Uuid
   voidReason    String?
@@ -690,6 +697,7 @@ model SecurityDeposit {
   createdAt    DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime             @updatedAt @db.Timestamptz(3)
 
+  @@index([status])
   @@map("security_deposit")
 }
 
@@ -821,4 +829,17 @@ model JobExecutionLog {
   @@index([jobName, startedAt])
   @@index([status, startedAt])
   @@map("job_execution_log")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_token")
 }

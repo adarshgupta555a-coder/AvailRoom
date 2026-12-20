@@ -30,6 +30,10 @@ const envSchema = z.object({
   FCM_PROJECT_ID: z.string().min(1).optional(),
   FCM_CLIENT_EMAIL: z.string().min(1).optional(),
   FCM_PRIVATE_KEY: z.string().min(1).optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
+  CLOUDINARY_API_KEY: z.string().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+  PUBLIC_BASE_URL: z.string().min(1).optional(),
 });
 
 export interface EnvConfig {
@@ -54,6 +58,10 @@ export interface EnvConfig {
   fcmProjectId?: string | undefined;
   fcmClientEmail?: string | undefined;
   fcmPrivateKey?: string | undefined;
+  cloudinaryCloudName?: string | undefined;
+  cloudinaryApiKey?: string | undefined;
+  cloudinaryApiSecret?: string | undefined;
+  publicBaseUrl?: string | undefined;
 }
 
 /**
@@ -99,5 +107,9 @@ export const createEnvConfig = (
     fcmProjectId: parsed.FCM_PROJECT_ID,
     fcmClientEmail: parsed.FCM_CLIENT_EMAIL,
     fcmPrivateKey: parsed.FCM_PRIVATE_KEY,
+    cloudinaryCloudName: parsed.CLOUDINARY_CLOUD_NAME,
+    cloudinaryApiKey: parsed.CLOUDINARY_API_KEY,
+    cloudinaryApiSecret: parsed.CLOUDINARY_API_SECRET,
+    publicBaseUrl: parsed.PUBLIC_BASE_URL,
   });
 };

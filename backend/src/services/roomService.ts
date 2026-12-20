@@ -22,6 +22,36 @@ export interface RoomServiceDeps {
  * Business service for owner-scoped rooms, atomic bulk creation, and archival.
  */
 export const createRoomService = (deps: RoomServiceDeps): IRoomService => ({
+  async listAllRooms(
+    ownerId: string,
+    query: {
+      propertyId?: string | undefined;
+      recordState?: RecordState | undefined;
+      occupancyStatus?: RoomOccupancyStatus | undefined;
+      page?: number | undefined;
+      limit?: number | undefined;
+    }
+  ) {
+    if (!deps.roomRepo.listByOwner) {
+      throw notFound("Room listing is not supported");
+    }
+    const pagination = parsePagination(query as Record<string, unknown>);
+    const result = await deps.roomRepo.listByOwner({
+      ownerId,
+      propertyId: query.propertyId,
+      recordState: query.recordState,
+      occupancyStatus: query.occupancyStatus,
+      skip: pagination.skip,
+      take: pagination.limit,
+      asOfDate: getBusinessDateUtc(),
+    });
+
+    return {
+      items: result.items,
+      meta: buildPaginationMeta(result.total, pagination),
+    };
+  },
+
   async listRooms(
     ownerId: string,
     propertyId: string,

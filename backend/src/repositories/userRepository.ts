@@ -1,3 +1,4 @@
+import { internalError } from "../errors/appError.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type {
   CreateOwnerUserData,
@@ -51,6 +52,69 @@ export const createUserRepository = (
     });
   },
 
+  findAuthById(id: string): Promise<UserWithAuthRecord | null> {
+    return prisma.user.findUnique({
+      where: { id },
+      select: {
+        ...publicUserSelect,
+        password: true,
+        primaryTenantProfile: {
+          select: {
+            id: true,
+            room_owner_user_id: true,
+            portalEnabled: true,
+            recordState: true,
+          },
+        },
+      },
+    });
+  },
+
+  async updatePassword(userId: string, passwordHash: string): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: passwordHash },
+    });
+  },
+
+  async createPasswordResetToken(
+    userId: string,
+    tokenHash: string,
+    expiresAt: Date
+  ): Promise<void> {
+    await prisma.passwordResetToken.create({
+      data: { userId, tokenHash, expiresAt },
+    });
+  },
+
+  async consumePasswordResetToken(
+    tokenHash: string,
+    newPasswordHash: string
+  ): Promise<string | null> {
+    return prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const record = await tx.passwordResetToken.findFirst({
+        where: {
+          tokenHash,
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        select: { id: true, userId: true },
+      });
+      if (!record) return null;
+
+      await tx.passwordResetToken.update({
+        where: { id: record.id },
+        data: { usedAt: now },
+      });
+      await tx.user.update({
+        where: { id: record.userId },
+        data: { password: newPasswordHash },
+      });
+      return record.userId;
+    });
+  },
+
   async existsByEmailOrMobile(
     email: string | undefined,
     mobile_no: string
@@ -100,14 +164,19 @@ export const createUserRepository = (
         select: { id: true, isActive: true },
       });
 
-      if (defaultOwnerRole && defaultOwnerRole.isActive) {
-        await tx.userRoleAssignment.create({
-          data: {
-            userId: user.id,
-            roleId: defaultOwnerRole.id,
-          },
-        });
+      if (!defaultOwnerRole || !defaultOwnerRole.isActive) {
+        throw internalError(
+          "Default OWNER role is missing or inactive; ensure database seed has been run",
+          "RBAC_SEED_MISSING"
+        );
       }
+
+      await tx.userRoleAssignment.create({
+        data: {
+          userId: user.id,
+          roleId: defaultOwnerRole.id,
+        },
+      });
 
       return user;
     });

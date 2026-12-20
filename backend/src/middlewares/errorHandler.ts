@@ -92,6 +92,27 @@ export const createErrorHandler = (
         });
         return;
       }
+      if (err.code === "P2022" || err.code === "P2010") {
+        if (logger) {
+          logger.error(
+            {
+              err,
+              prismaCode: err.code,
+              method: req.method,
+              path: req.originalUrl,
+            },
+            "Database schema/query error"
+          );
+        }
+        res.status(500).json({
+          success: false,
+          message: isProduction
+            ? "Database schema error"
+            : `Database schema out of sync (${err.code}); run prisma migrate deploy`,
+          code: "DATABASE_SCHEMA_ERROR",
+        });
+        return;
+      }
     }
 
     if (

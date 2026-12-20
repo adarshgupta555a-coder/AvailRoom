@@ -75,6 +75,7 @@ export const createExpenseService = (
       paymentMethod: input.paymentMethod,
       description: input.description ?? null,
       reference: input.reference ?? null,
+      receiptImageUrl: input.receiptImageUrl ?? null,
     });
 
     await deps.auditService.record({
@@ -112,6 +113,7 @@ export const createExpenseService = (
         paymentMethod: input.paymentMethod,
         description: input.description,
         reference: input.reference,
+        receiptImageUrl: input.receiptImageUrl,
       }
     );
 
