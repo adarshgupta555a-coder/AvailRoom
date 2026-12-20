@@ -60,13 +60,22 @@ Available to both **`OWNER`** and **`TENANT`** (strictly scoped to caller's `use
 - `DELETE /api/v1/notifications/devices/:token`
 
 ### Supported Events & Push Tap Deep Linking
-| `eventType` | Recipient | Push Tap Target |
-|---|---|---|
-| `INVOICE_ISSUED` | Tenant | Owner/Tenant Invoice Detail (`/tenant/bills/:invoiceId`) |
-| `PAYMENT_RECEIVED` | Tenant / Owner | Payments tab |
-| `OVERDUE_REMINDER` | Tenant & Owner | Overdue Invoice Detail |
-| `TENANT_CHECKOUT` | Tenant / Owner | Login / Tenancy History |
-| `SUBSCRIPTION_EXPIRY` | Owner | `/owner/subscriptions` |
-| `PAYMENT_VERIFIED` | Owner | `/owner/subscriptions` |
+FCM push messages include `data: { eventType, notificationId }` for deep-link routing:
+
+| `eventType` | Recipient | Trigger (Realtime / Scheduled) | Key `payload` Fields | Push Tap Target |
+|---|---|---|---|---|
+| `INVOICE_ISSUED` | Tenant | Manual `POST /invoices/:id/issue` **&** Monthly Billing (`1st of month, 00:05 IST`) | `invoiceId`, `tenancyId`, `billingYear`, `billingMonth`, `totalAmount`, `dueDate` | Tenant Invoice Detail (`/tenant/bills/:invoiceId`) |
+| `PAYMENT_RECEIVED` | Owner & Tenant | Realtime on `POST /api/v1/payments` | `paymentId`, `tenancyId`, `amount`, `method`, `paidOn` | Payments tab / Receipt detail |
+| `OVERDUE_REMINDER` | Tenant & Owner | Daily Scheduled (`09:00 AM IST`) when `dueDate <= today` (fires **on exact due date** `daysOverdue = 0` as *"Due Today"*, then on day 1 overdue & every `overdueReminderDays` cadence) | `invoiceId`, `tenancyId`, `outstandingAmount`, `daysOverdue` | Invoice / Overdue Detail |
+| `TENANT_CHECKOUT` | Owner *(Tenant `SKIPPED` when portal revoked)* | Realtime on `POST /tenancies/:id/checkout` | `checkoutId`, `tenancyId`, `checkoutDate`, `pendingAmountSnapshot` | Owner Tenancy History (Tenant sees `/portal-revoked` if logged in) |
+| `SUBSCRIPTION_EXPIRY` | Owner | Daily Scheduled (`00:15 AM IST`) | `subscriptionId`, `state`, `endsAt` | `/owner/subscriptions` |
+| `PAYMENT_VERIFIED` | Owner | Realtime on `POST /admin/subscription-payments/:id/verify` (`VERIFIED` or `REJECTED`) | `paymentId`, `subscriptionId`, `status`, `amount` | `/owner/subscriptions` |
+
+### Scheduled Automation Jobs (Total 3 Schedules — `Asia/Kolkata`)
+1. **Monthly Billing (`5 0 1 * *` — 1st of every month, 00:05 IST):** Generates & issues monthly invoices for active tenancies (with prorated rent & unbilled utilities) and dispatches `INVOICE_ISSUED`.
+2. **Due-Day & Overdue Reminders (`0 9 * * *` — Daily, 09:00 IST):** Evaluates all unpaid `ISSUED` invoices with `dueDate <= today` and dispatches `OVERDUE_REMINDER` (`daysOverdue === 0` on the due date itself, then per `overdueReminderDays`).
+3. **Subscription Lifecycle (`15 0 * * *` — Daily, 00:15 IST):** Transitions `TRIAL → GRACE → EXPIRED` and dispatches `SUBSCRIPTION_EXPIRY` alerts.
+
+> **Infra Note:** On free-tier Render (`ENABLE_BACKGROUND_WORKERS=false`), these 3 schedules run via `.github/workflows/scheduled-jobs.yml`. On a 24/7 VPS with Redis (`ENABLE_BACKGROUND_WORKERS=true`), BullMQ runs the exact same 3 schedules automatically.
 
 **Payload Rule:** Never expect secrets, tokens, or Aadhaar data inside notification `payload`—backend redacts them as `[REDACTED]`.

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
@@ -15,7 +14,6 @@ import CardContent from "@mui/material/CardContent";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
-import MuiLink from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -191,22 +189,10 @@ export function LoginForm({ redirectTo, initialError = null }: LoginFormProps) {
             </Stack>
           </Box>
 
-          <Stack spacing={1}>
-            <Typography variant="caption" color="text.secondary">
-              Restricted to authorized System Administrators. Property owners and
-              tenants must use the mobile application.
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Need to onboard a property owner?{" "}
-              <MuiLink
-                component={Link}
-                href={APP_ROUTES.REGISTER}
-                underline="hover"
-              >
-                Register Owner Account
-              </MuiLink>
-            </Typography>
-          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Restricted to authorized System Administrators. Property owners and
+            tenants must use the mobile application.
+          </Typography>
         </Stack>
       </CardContent>
     </Card>

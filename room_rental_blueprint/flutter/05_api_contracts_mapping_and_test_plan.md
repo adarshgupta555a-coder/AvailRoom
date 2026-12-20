@@ -65,6 +65,7 @@ All paths below are verified against the implemented Express backend (`backend/s
 
 - **Item response:** `{ "success": true, "data": { "<entity>": ... } }`
 - **Paginated list:** `{ "success": true, "data": [ ... ], "meta": { "page": 1, "limit": 20, "total": 42, "totalPages": 3 } }`
+- **Notifications list (`GET /api/v1/notifications`):** `{ "success": true, "data": [ ... ], "unreadCount": 3, "meta": { ... } }` *(top-level `unreadCount` beside `data` and `meta`)*
 - **Error response:** `{ "success": false, "code": "CONFLICT" | "FORBIDDEN" | "UNAUTHORIZED" | "BAD_REQUEST" | "NOT_FOUND", "message": "...", "details"?: ... }`
 
 ---
