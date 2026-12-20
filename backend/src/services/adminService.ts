@@ -1,3 +1,4 @@
+import type { Logger } from "pino";
 import { badRequest, notFound } from "../errors/appError.js";
 import type { BillingInterval } from "../generated/prisma/enums.js";
 import type {
@@ -9,17 +10,21 @@ import type {
   VerifyPaymentInput,
 } from "../interfaces/admin.js";
 import type { IAuditService } from "../interfaces/audit.js";
+import type { INotificationService } from "../interfaces/notification.js";
 import type {
   ISubscriptionRepository,
   SubscriptionPaymentRecord,
   SubscriptionRecord,
 } from "../interfaces/subscription.js";
+import { dispatchSafely } from "../utils/notify.js";
 import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
 
 export interface AdminServiceDeps {
   adminRepo: IAdminRepository;
   subscriptionRepo: ISubscriptionRepository;
   auditService: IAuditService;
+  notificationService?: INotificationService | undefined;
+  logger?: Logger | undefined;
 }
 
 const addDays = (date: Date, days: number): Date => {
@@ -104,6 +109,27 @@ export const createAdminService = (deps: AdminServiceDeps): IAdminService => ({
         rejectionReason: result.payment.rejectionReason,
       },
       reason: input.rejectionReason ?? null,
+    });
+
+    const isVerified = result.payment.status === "VERIFIED";
+    await dispatchSafely(deps.notificationService, deps.logger, {
+      userId: result.payment.ownerId,
+      ownerId: result.payment.ownerId,
+      eventType: "PAYMENT_VERIFIED",
+      title: isVerified
+        ? "Subscription Payment Verified"
+        : "Subscription Payment Rejected",
+      body: isVerified
+        ? `Your subscription payment of INR ${result.payment.amount} has been verified and your plan is active.`
+        : `Your subscription payment of INR ${result.payment.amount} was rejected${result.payment.rejectionReason ? `: ${result.payment.rejectionReason}` : "."}`,
+      payload: {
+        paymentId: result.payment.id,
+        subscriptionId: result.payment.subscriptionId,
+        status: result.payment.status,
+        amount: result.payment.amount,
+      },
+      idempotencyBaseKey: `payment-verified:${result.payment.id}:${result.payment.status}`,
+      channels: ["IN_APP", "PUSH"],
     });
 
     return result;

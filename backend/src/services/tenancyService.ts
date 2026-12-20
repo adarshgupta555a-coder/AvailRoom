@@ -1,6 +1,8 @@
+import type { Logger } from "pino";
 import { notFound } from "../errors/appError.js";
 import type { TenancyStatus } from "../generated/prisma/enums.js";
 import type { IAuditService } from "../interfaces/audit.js";
+import type { INotificationService } from "../interfaces/notification.js";
 import type {
   AddMemberInput,
   CheckoutResult,
@@ -17,11 +19,17 @@ import type {
   UpdateMemberInput,
 } from "../interfaces/tenancy.js";
 import { parseUtcDate } from "../utils/intervals.js";
+import { dispatchSafely } from "../utils/notify.js";
 import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
 
 export interface TenancyServiceDeps {
   tenancyRepo: ITenancyRepository;
   auditService: IAuditService;
+  notificationService?: INotificationService | undefined;
+  resolveTenantUserId?:
+    | ((tenancyId: string, ownerId: string) => Promise<string | null>)
+    | undefined;
+  logger?: Logger | undefined;
 }
 
 /**
@@ -359,6 +367,45 @@ export const createTenancyService = (
         },
         reason: input.reason ?? null,
       });
+
+      if (deps.notificationService) {
+        const payload = {
+          checkoutId: result.checkout.id,
+          tenancyId,
+          checkoutDate: input.checkoutDate,
+          pendingAmountSnapshot: result.checkout.pendingAmountSnapshot,
+        };
+        const idempotencyBaseKey = `tenant-checkout:${tenancyId}`;
+
+        await dispatchSafely(deps.notificationService, deps.logger, {
+          userId: ownerId,
+          ownerId,
+          eventType: "TENANT_CHECKOUT",
+          title: "Tenant Checkout Completed",
+          body: `Tenancy checkout completed on ${input.checkoutDate}. Pending snapshot: INR ${result.checkout.pendingAmountSnapshot}.`,
+          payload,
+          idempotencyBaseKey,
+          channels: ["IN_APP", "PUSH"],
+        });
+
+        if (deps.resolveTenantUserId) {
+          const tenantUserId = await deps
+            .resolveTenantUserId(tenancyId, ownerId)
+            .catch(() => null);
+          if (tenantUserId) {
+            await dispatchSafely(deps.notificationService, deps.logger, {
+              userId: tenantUserId,
+              ownerId,
+              eventType: "TENANT_CHECKOUT",
+              title: "Checkout Completed",
+              body: `Your tenancy checkout was completed on ${input.checkoutDate}.`,
+              payload,
+              idempotencyBaseKey,
+              channels: ["IN_APP", "PUSH"],
+            });
+          }
+        }
+      }
     }
 
     return result;

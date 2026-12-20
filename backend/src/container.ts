@@ -233,11 +233,42 @@ export const createContainer = (
       projectId: env.fcmProjectId,
       clientEmail: env.fcmClientEmail,
       privateKey: env.fcmPrivateKey,
+      logger,
     });
 
   // Services
   const auditService = createAuditService({ auditRepo });
   const rbacService = createRbacService({ rbacRepo });
+  const notificationService = createNotificationService({
+    notificationRepo,
+    emailSender,
+    pushSender,
+    logger,
+  });
+  const canDispatchNotifications =
+    typeof (prisma as { notification?: { create?: unknown } }).notification
+      ?.create === "function" &&
+    typeof (prisma as { user?: { findUnique?: unknown } }).user?.findUnique ===
+      "function";
+  const resolveTenantUserId = async (
+    tenancyId: string,
+    ownerId: string
+  ): Promise<string | null> => {
+    if (
+      typeof (prisma as { tenancy?: { findFirst?: unknown } }).tenancy
+        ?.findFirst !== "function"
+    ) {
+      return null;
+    }
+    const row = await prisma.tenancy.findFirst({
+      where: { id: tenancyId, ownerId },
+      select: { tenant: { select: { user_id: true } } },
+    });
+    return row?.tenant?.user_id ?? null;
+  };
+  const optionalNotificationService = canDispatchNotifications
+    ? notificationService
+    : undefined;
   const authService = createAuthService({
     userRepo,
     passwordHasher,
@@ -253,6 +284,8 @@ export const createContainer = (
     adminRepo,
     subscriptionRepo,
     auditService,
+    notificationService: optionalNotificationService,
+    logger,
   });
   const propertyService = createPropertyService({
     propertyRepo,
@@ -270,6 +303,9 @@ export const createContainer = (
   const tenancyService = createTenancyService({
     tenancyRepo,
     auditService,
+    notificationService: optionalNotificationService,
+    resolveTenantUserId,
+    logger,
   });
   const utilityService = createUtilityService({
     utilityRepo,
@@ -278,10 +314,16 @@ export const createContainer = (
   const invoiceService = createInvoiceService({
     invoiceRepo,
     auditService,
+    notificationService: optionalNotificationService,
+    resolveTenantUserId,
+    logger,
   });
   const paymentService = createPaymentService({
     paymentRepo,
     auditService,
+    notificationService: optionalNotificationService,
+    resolveTenantUserId,
+    logger,
   });
   const depositService = createDepositService({
     depositRepo,
@@ -315,12 +357,6 @@ export const createContainer = (
     depositRepo,
     expenseRepo,
     reportService,
-  });
-  const notificationService = createNotificationService({
-    notificationRepo,
-    emailSender,
-    pushSender,
-    logger,
   });
   const jobService = createJobAutomationService({
     prisma,

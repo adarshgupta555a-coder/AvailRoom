@@ -406,13 +406,17 @@ const createModule8TestEnv = (opts?: { failEmailInitially?: boolean }) => {
         ({
           where,
         }: {
-          where: { status?: InvoiceStatus; dueDate?: { lt?: Date } };
+          where: {
+            status?: InvoiceStatus;
+            dueDate?: { lt?: Date; lte?: Date };
+          };
         }) =>
           store.invoices
             .filter(
               (inv) =>
                 (!where.status || inv.status === where.status) &&
-                (!where.dueDate?.lt || inv.dueDate < where.dueDate.lt)
+                (!where.dueDate?.lt || inv.dueDate < where.dueDate.lt) &&
+                (!where.dueDate?.lte || inv.dueDate <= where.dueDate.lte)
             )
             .map(formatInvoice)
       ),
@@ -1059,5 +1063,27 @@ describe("Module 8 — Notifications, Scheduled Billing, Overdue Reminders & Sub
     // BullMQ gracefully reports inactive & shuts down cleanly when Redis disabled
     expect(container.bullMqManager.isEnabled()).toBe(false);
     await expect(container.bullMqManager.shutdown()).resolves.toBeUndefined();
+  });
+
+  it("sends due-day reminder on the exact dueDate (daysOverdue === 0)", async () => {
+    const { store, app, superAdminToken } = createModule8TestEnv();
+
+    const dueTodayRes = await request(app)
+      .post("/api/v1/jobs/overdue-reminders/run")
+      .set("Authorization", `Bearer ${superAdminToken}`)
+      .send({ asOfDate: "2026-02-05" });
+
+    expect(dueTodayRes.status).toBe(200);
+    expect(dueTodayRes.body.data.skipped).toBe(false);
+    expect(dueTodayRes.body.data.summary.remindersSent).toBe(1);
+
+    const tenantDueToday = store.notifications.find(
+      (n) =>
+        n.userId === TENANT_USER_A &&
+        n.eventType === "OVERDUE_REMINDER" &&
+        n.channel === "IN_APP"
+    );
+    expect(tenantDueToday).toBeDefined();
+    expect(tenantDueToday?.title).toContain("Rent Due Today");
   });
 });

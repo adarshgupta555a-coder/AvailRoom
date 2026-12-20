@@ -1,3 +1,4 @@
+import type { Logger } from "pino";
 import { notFound } from "../errors/appError.js";
 import type { InvoiceStatus } from "../generated/prisma/enums.js";
 import type { IAuditService } from "../interfaces/audit.js";
@@ -8,13 +9,20 @@ import type {
   InvoiceDetail,
   UpdateDraftInvoiceInput,
 } from "../interfaces/invoice.js";
+import type { INotificationService } from "../interfaces/notification.js";
 import { getBusinessDateUtc } from "../repositories/quotaHelper.js";
 import { parseUtcDate } from "../utils/intervals.js";
+import { dispatchSafely } from "../utils/notify.js";
 import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
 
 export interface InvoiceServiceDeps {
   invoiceRepo: IInvoiceRepository;
   auditService: IAuditService;
+  notificationService?: INotificationService | undefined;
+  resolveTenantUserId?:
+    | ((tenancyId: string, ownerId: string) => Promise<string | null>)
+    | undefined;
+  logger?: Logger | undefined;
 }
 
 /**
@@ -160,6 +168,33 @@ export const createInvoiceService = (
       oldValues: { status: "DRAFT" },
       newValues: { status: issued.status, totalAmount: issued.totalAmount },
     });
+
+    if (deps.notificationService && deps.resolveTenantUserId) {
+      const tenantUserId = await deps
+        .resolveTenantUserId(issued.tenancyId, ownerId)
+        .catch(() => null);
+      if (tenantUserId) {
+        const period = `${issued.billingYear}-${String(issued.billingMonth).padStart(2, "0")}`;
+        const dueDate = issued.dueDate.toISOString().slice(0, 10);
+        await dispatchSafely(deps.notificationService, deps.logger, {
+          userId: tenantUserId,
+          ownerId,
+          eventType: "INVOICE_ISSUED",
+          title: `Rent Invoice Issued (${period})`,
+          body: `Invoice for INR ${issued.totalAmount} is due on ${dueDate}.`,
+          payload: {
+            invoiceId: issued.id,
+            tenancyId: issued.tenancyId,
+            billingYear: issued.billingYear,
+            billingMonth: issued.billingMonth,
+            totalAmount: issued.totalAmount,
+            dueDate,
+          },
+          idempotencyBaseKey: `invoice-issued:${issued.id}`,
+          channels: ["IN_APP", "PUSH"],
+        });
+      }
+    }
 
     return issued;
   },

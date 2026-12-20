@@ -214,6 +214,45 @@ describe("Simple SOLID backend", () => {
       specRes.body.paths["/api/v1/jobs/monthly-billing/run"]
     ).toBeDefined();
 
+    // P3 Swagger fixes: PUT /tenants/{id}/login, no nonexistent /tenants/{id}/archive
+    expect(specRes.body.paths["/api/v1/tenants/{id}/login"].put).toBeDefined();
+    expect(
+      specRes.body.paths["/api/v1/tenants/{id}/login"].patch
+    ).toBeUndefined();
+    expect(specRes.body.paths["/api/v1/tenants/{id}/archive"]).toBeUndefined();
+
+    // Zod-generated request body schemas are wired across core modules
+    const pathsWithBodies = [
+      ["/api/v1/auth/login", "post"],
+      ["/api/v1/properties", "post"],
+      ["/api/v1/properties/{propertyId}/rooms/bulk", "post"],
+      ["/api/v1/tenants", "post"],
+      ["/api/v1/tenants/{id}/login", "put"],
+      ["/api/v1/tenancies", "post"],
+      ["/api/v1/invoices/draft", "post"],
+      ["/api/v1/payments", "post"],
+      ["/api/v1/expenses", "post"],
+      ["/api/v1/deposits/{tenancyId}/transactions", "post"],
+      ["/api/v1/notifications/devices", "post"],
+      ["/api/v1/admin/subscription-payments/{id}/verify", "post"],
+    ] as const;
+    for (const [pathKey, method] of pathsWithBodies) {
+      expect(
+        specRes.body.paths[pathKey][method].requestBody?.content?.[
+          "application/json"
+        ]?.schema,
+        `${method.toUpperCase()} ${pathKey} should have requestBody schema`
+      ).toBeDefined();
+    }
+
+    // Notification list response documents top-level unreadCount beside data and meta
+    const notifRespSchema =
+      specRes.body.components.schemas.NotificationListResponse;
+    expect(notifRespSchema.required).toEqual(
+      expect.arrayContaining(["success", "data", "unreadCount", "meta"])
+    );
+    expect(notifRespSchema.properties.unreadCount.type).toBe("integer");
+
     const uiRes = await request(app).get("/api/docs/");
     expect(uiRes.status).toBe(200);
     expect(uiRes.headers["content-type"]).toContain("text/html");

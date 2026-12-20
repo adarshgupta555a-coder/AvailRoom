@@ -1,9 +1,11 @@
+import type { Logger } from "pino";
 import { badRequest, notFound } from "../errors/appError.js";
 import type {
   PaymentMethod,
   PaymentStatus,
 } from "../generated/prisma/enums.js";
 import type { IAuditService } from "../interfaces/audit.js";
+import type { INotificationService } from "../interfaces/notification.js";
 import type {
   IPaymentRepository,
   IPaymentService,
@@ -12,11 +14,17 @@ import type {
 } from "../interfaces/payment.js";
 import { parseUtcDate } from "../utils/intervals.js";
 import { sumPaise, toPaise } from "../utils/money.js";
+import { dispatchSafely } from "../utils/notify.js";
 import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
 
 export interface PaymentServiceDeps {
   paymentRepo: IPaymentRepository;
   auditService: IAuditService;
+  notificationService?: INotificationService | undefined;
+  resolveTenantUserId?:
+    | ((tenancyId: string, ownerId: string) => Promise<string | null>)
+    | undefined;
+  logger?: Logger | undefined;
 }
 
 /**
@@ -110,6 +118,46 @@ export const createPaymentService = (
         allocationCount: created.allocations.length,
       },
     });
+
+    if (deps.notificationService) {
+      const payload = {
+        paymentId: created.id,
+        tenancyId: created.tenancyId,
+        amount: created.amount,
+        method: created.method,
+        paidOn: input.paidOn,
+      };
+      const idempotencyBaseKey = `payment-received:${created.id}`;
+
+      await dispatchSafely(deps.notificationService, deps.logger, {
+        userId: ownerId,
+        ownerId,
+        eventType: "PAYMENT_RECEIVED",
+        title: "Payment Received",
+        body: `Payment of INR ${created.amount} (${created.method}) recorded on ${input.paidOn}.`,
+        payload,
+        idempotencyBaseKey,
+        channels: ["IN_APP", "PUSH"],
+      });
+
+      if (deps.resolveTenantUserId) {
+        const tenantUserId = await deps
+          .resolveTenantUserId(created.tenancyId, ownerId)
+          .catch(() => null);
+        if (tenantUserId) {
+          await dispatchSafely(deps.notificationService, deps.logger, {
+            userId: tenantUserId,
+            ownerId,
+            eventType: "PAYMENT_RECEIVED",
+            title: "Payment Received",
+            body: `Your payment of INR ${created.amount} (${created.method}) on ${input.paidOn} has been recorded.`,
+            payload,
+            idempotencyBaseKey,
+            channels: ["IN_APP", "PUSH"],
+          });
+        }
+      }
+    }
 
     return created;
   },

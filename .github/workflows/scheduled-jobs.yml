@@ -1,0 +1,117 @@
+name: Avail Rent Scheduled Jobs
+
+on:
+  schedule:
+    # 09:00 AM IST daily -> overdue & due-today invoice reminders
+    - cron: "30 3 * * *"
+    # 12:15 AM IST daily -> subscription TRIAL/ACTIVE/GRACE/EXPIRED transitions
+    - cron: "45 18 * * *"
+    # 12:05 AM IST on 1st of every month -> monthly rent + utility billing
+    - cron: "35 18 1 * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job to run manually"
+        required: true
+        default: "overdue-reminders"
+        type: choice
+        options:
+          - overdue-reminders
+          - subscription-automation
+          - monthly-billing
+          - all
+
+jobs:
+  trigger-backend-job:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run scheduled Avail Rent job
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          ADMIN_ID: ${{ secrets.CRON_ADMIN_IDENTIFIER }}
+          ADMIN_PASSWORD: ${{ secrets.CRON_ADMIN_PASSWORD }}
+          CRON_EXPR: ${{ github.event.schedule }}
+          MANUAL_JOB: ${{ github.event.inputs.job }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$API_BASE_URL" || -z "$ADMIN_ID" || -z "$ADMIN_PASSWORD" ]]; then
+            echo "Skipping: set API_BASE_URL, CRON_ADMIN_IDENTIFIER, and CRON_ADMIN_PASSWORD in GitHub repository Secrets."
+            exit 0
+          fi
+
+          BASE="${API_BASE_URL%/}"
+
+          echo "Waking server at $BASE/api/health..."
+          awake=false
+          for i in $(seq 1 6); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$BASE/api/health" || true)
+            if [[ "$code" == "200" ]]; then
+              awake=true
+              echo "Server is awake (attempt $i)."
+              break
+            fi
+            echo "Attempt $i returned HTTP $code; waiting 15s..."
+            sleep 15
+          done
+
+          if [[ "$awake" != "true" ]]; then
+            echo "Error: Server did not become healthy in time."
+            exit 1
+          fi
+
+          login_payload=$(jq -n --arg identifier "$ADMIN_ID" --arg password "$ADMIN_PASSWORD" \
+            '{identifier: $identifier, password: $password}')
+
+          login_resp=$(curl -sS -w "\n%{http_code}" -X POST "$BASE/api/v1/auth/login" \
+            -H "Content-Type: application/json" \
+            -d "$login_payload")
+
+          login_status=$(echo "$login_resp" | tail -n1)
+          login_body=$(echo "$login_resp" | sed '$d')
+
+          if [[ "$login_status" -lt 200 || "$login_status" -ge 300 ]]; then
+            echo "Login failed with HTTP $login_status"
+            exit 1
+          fi
+
+          TOKEN=$(echo "$login_body" | jq -r '.data.token // empty')
+          if [[ -z "$TOKEN" ]]; then
+            echo "Login succeeded but token missing in response."
+            exit 1
+          fi
+
+          run_job() {
+            local job_slug="$1"
+            echo "Triggering /api/v1/jobs/$job_slug/run..."
+            resp=$(curl -sS -w "\n%{http_code}" -X POST "$BASE/api/v1/jobs/$job_slug/run" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{}')
+            status=$(echo "$resp" | tail -n1)
+            body=$(echo "$resp" | sed '$d')
+            echo "HTTP $status: $body"
+            if [[ "$status" -lt 200 || "$status" -ge 300 ]]; then
+              exit 1
+            fi
+          }
+
+          if [[ -n "$MANUAL_JOB" ]]; then
+            if [[ "$MANUAL_JOB" == "all" ]]; then
+              run_job "monthly-billing"
+              run_job "overdue-reminders"
+              run_job "subscription-automation"
+            else
+              run_job "$MANUAL_JOB"
+            fi
+          elif [[ "$CRON_EXPR" == "30 3 * * *" ]]; then
+            run_job "overdue-reminders"
+          elif [[ "$CRON_EXPR" == "45 18 * * *" ]]; then
+            run_job "subscription-automation"
+          elif [[ "$CRON_EXPR" == "35 18 1 * *" ]]; then
+            run_job "monthly-billing"
+          else
+            echo "Unknown schedule '$CRON_EXPR'"
+            exit 1
+          fi

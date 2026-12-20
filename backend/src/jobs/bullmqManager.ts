@@ -65,7 +65,16 @@ export const createBullMqManager = (deps: BullMqManagerDeps): BullMqManager => {
         return;
       }
 
-      connection = new Redis(deps.redisUrl, { maxRetriesPerRequest: null });
+      connection = new Redis(deps.redisUrl, {
+        maxRetriesPerRequest: null,
+        ...(deps.redisUrl.startsWith("rediss://") ? { tls: {} } : {}),
+      });
+      connection.on("error", (err) => {
+        deps.logger.error(
+          { err: err.message },
+          "BullMQ Redis connection error"
+        );
+      });
 
       queue = new Queue(AUTOMATION_QUEUE_NAME, {
         connection,

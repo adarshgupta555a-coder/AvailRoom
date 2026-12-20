@@ -21,3 +21,13 @@ services:
         sync: false
       - key: CLIENT_URL
         sync: false
+      # Enable after attaching a Redis instance (Render Key Value / Upstash)
+      - key: REDIS_URL
+        sync: false
+      # Firebase Admin FCM service-account credentials (never commit JSON)
+      - key: FCM_PROJECT_ID
+        sync: false
+      - key: FCM_CLIENT_EMAIL
+        sync: false
+      - key: FCM_PRIVATE_KEY
+        sync: false

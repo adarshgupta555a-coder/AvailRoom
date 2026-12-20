@@ -178,7 +178,7 @@ export const createJobAutomationService = (
       const invoices = await deps.prisma.invoice.findMany({
         where: {
           status: "ISSUED",
-          dueDate: { lt: asOfDate },
+          dueDate: { lte: asOfDate },
         },
         select: {
           id: true,
@@ -245,27 +245,34 @@ export const createJobAutomationService = (
           }
 
           const daysOverdue = Math.max(
-            1,
+            0,
             Math.floor((asOfDate.getTime() - inv.dueDate.getTime()) / DAY_MS)
           );
           const cadence =
             inv.tenancy.tenant.loginUser.notificationPref
               ?.overdueReminderDays ?? 3;
 
-          if (daysOverdue !== 1 && daysOverdue % cadence !== 0) {
+          if (daysOverdue > 1 && daysOverdue % cadence !== 0) {
             summary.skippedByPreferenceOrSchedule += 1;
             continue;
           }
 
           const outstandingStr = fromPaise(outstandingPaise);
+          const period = `${inv.billingYear}-${String(inv.billingMonth).padStart(2, "0")}`;
+          const dueDateStr = fmtDate(inv.dueDate);
+          const isDueToday = daysOverdue === 0;
 
           if (inv.tenancy.status === "ACTIVE") {
             await deps.notificationService.dispatchEvent({
               userId: inv.tenancy.tenant.user_id,
               ownerId: inv.tenancy.ownerId,
               eventType: "OVERDUE_REMINDER",
-              title: `Overdue Rent Reminder (${inv.billingYear}-${String(inv.billingMonth).padStart(2, "0")})`,
-              body: `Your invoice due on ${fmtDate(inv.dueDate)} has an outstanding balance of INR ${outstandingStr}.`,
+              title: isDueToday
+                ? `Rent Due Today (${period})`
+                : `Overdue Rent Reminder (${period})`,
+              body: isDueToday
+                ? `Your invoice due today (${dueDateStr}) has an outstanding balance of INR ${outstandingStr}.`
+                : `Your invoice due on ${dueDateStr} has an outstanding balance of INR ${outstandingStr}.`,
               payload: {
                 invoiceId: inv.id,
                 tenancyId: inv.tenancyId,
@@ -280,8 +287,12 @@ export const createJobAutomationService = (
             userId: inv.tenancy.ownerId,
             ownerId: inv.tenancy.ownerId,
             eventType: "OVERDUE_REMINDER",
-            title: `Tenant Invoice Overdue (${inv.billingYear}-${String(inv.billingMonth).padStart(2, "0")})`,
-            body: `Invoice ${inv.id} has INR ${outstandingStr} overdue since ${fmtDate(inv.dueDate)}.`,
+            title: isDueToday
+              ? `Tenant Invoice Due Today (${period})`
+              : `Tenant Invoice Overdue (${period})`,
+            body: isDueToday
+              ? `Invoice ${inv.id} for INR ${outstandingStr} is due today (${dueDateStr}).`
+              : `Invoice ${inv.id} has INR ${outstandingStr} overdue since ${dueDateStr}.`,
             payload: {
               invoiceId: inv.id,
               tenancyId: inv.tenancyId,
