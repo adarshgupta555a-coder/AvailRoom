@@ -203,9 +203,10 @@ export const createNotificationRepository = (
   },
 
   async listUserNotifications(filter) {
+    const channelFilter = filter.channel ?? "IN_APP";
     const where = {
       userId: filter.userId,
-      ...(filter.channel ? { channel: filter.channel } : {}),
+      channel: channelFilter,
       ...(filter.unreadOnly ? { readAt: null } : {}),
     };
 
@@ -221,6 +222,7 @@ export const createNotificationRepository = (
           userId: filter.userId,
           channel: "IN_APP",
           readAt: null,
+          status: { not: "SKIPPED" },
         },
       }),
       prisma.notification.count({ where }),

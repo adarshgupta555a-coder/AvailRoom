@@ -16,6 +16,25 @@ const publicUserSelect = {
   createdAt: true,
 } as const;
 
+const buildMobileCandidates = (raw: string): string[] => {
+  const cleaned = raw.replace(/[\s-]/g, "");
+  const noPlus = cleaned.replace(/^\+/, "");
+  const candidates = new Set<string>([raw, cleaned]);
+
+  if (/^\d{10}$/.test(noPlus)) {
+    candidates.add(noPlus);
+    candidates.add(`+91${noPlus}`);
+    candidates.add(`91${noPlus}`);
+  } else if (/^91\d{10}$/.test(noPlus)) {
+    const tenDigit = noPlus.slice(2);
+    candidates.add(tenDigit);
+    candidates.add(`+91${tenDigit}`);
+    candidates.add(`91${tenDigit}`);
+  }
+
+  return [...candidates];
+};
+
 /**
  * Data Access Layer for User identity and owner onboarding persistence.
  */
@@ -29,27 +48,40 @@ export const createUserRepository = (
     });
   },
 
-  findAuthByIdentifier(identifier: string): Promise<UserWithAuthRecord | null> {
+  async findAuthByIdentifier(
+    identifier: string
+  ): Promise<UserWithAuthRecord | null> {
     const normalized = identifier.trim();
     const isEmail = normalized.includes("@");
-
-    return prisma.user.findFirst({
-      where: isEmail
-        ? { email: normalized.toLowerCase() }
-        : { mobile_no: normalized },
-      select: {
-        ...publicUserSelect,
-        password: true,
-        primaryTenantProfile: {
-          select: {
-            id: true,
-            room_owner_user_id: true,
-            portalEnabled: true,
-            recordState: true,
-          },
+    const select = {
+      ...publicUserSelect,
+      password: true,
+      primaryTenantProfile: {
+        select: {
+          id: true,
+          room_owner_user_id: true,
+          portalEnabled: true,
+          recordState: true,
         },
       },
-    });
+    };
+
+    if (isEmail) {
+      return prisma.user.findFirst({
+        where: { email: normalized.toLowerCase() },
+        select,
+      });
+    }
+
+    const candidates = buildMobileCandidates(normalized);
+    for (const candidate of candidates) {
+      const found = await prisma.user.findFirst({
+        where: { mobile_no: candidate },
+        select,
+      });
+      if (found) return found;
+    }
+    return null;
   },
 
   findAuthById(id: string): Promise<UserWithAuthRecord | null> {

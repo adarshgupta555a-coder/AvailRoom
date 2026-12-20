@@ -13,6 +13,7 @@ import {
 } from "../src/middlewares/authMiddleware.js";
 import { createErrorHandler } from "../src/middlewares/errorHandler.js";
 import { createInvoiceRepository } from "../src/repositories/invoiceRepository.js";
+import { createNotificationRepository } from "../src/repositories/notificationRepository.js";
 import { createRoomRepository } from "../src/repositories/roomRepository.js";
 import { createTenancyRepository } from "../src/repositories/tenancyRepository.js";
 import { createTenantRepository } from "../src/repositories/tenantRepository.js";
@@ -354,5 +355,68 @@ describe("Production fixes, performance queries & mobile APIs", () => {
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("defaults notification list to IN_APP and excludes SKIPPED from unreadCount", async () => {
+    const findMany = vi.fn(async () => []);
+    const count = vi.fn(async () => 0);
+    const repo = createNotificationRepository({
+      notification: { findMany, count },
+    } as never);
+
+    await repo.listUserNotifications({
+      userId: "user-1",
+      skip: 0,
+      take: 20,
+    });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: "user-1",
+          channel: "IN_APP",
+        }),
+      })
+    );
+    expect(count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: "user-1",
+          channel: "IN_APP",
+          readAt: null,
+          status: { not: "SKIPPED" },
+        }),
+      })
+    );
+  });
+
+  it("matches both 10-digit and +91 mobile formats in findAuthByIdentifier", async () => {
+    const findFirst = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: "u-91",
+        name: "Owner",
+        email: null,
+        mobile_no: "+919876543210",
+        role: "OWNER",
+        createdAt: new Date(),
+        password: "hash",
+        primaryTenantProfile: null,
+      });
+    const repo = createUserRepository({
+      user: { findFirst },
+    } as never);
+
+    const found = await repo.findAuthByIdentifier("9876543210");
+    expect(found?.mobile_no).toBe("+919876543210");
+    expect(findFirst).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ where: { mobile_no: "9876543210" } })
+    );
+    expect(findFirst).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ where: { mobile_no: "+919876543210" } })
+    );
   });
 });
