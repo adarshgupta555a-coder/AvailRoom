@@ -71,6 +71,8 @@ export interface IInvoiceRepository {
     billingMonth?: number | undefined;
     status?: InvoiceStatus | undefined;
     overdueOnly?: boolean | undefined;
+    unpaidOnly?: boolean | undefined;
+    collectionStatus?: InvoiceCollectionStatus | undefined;
     skip: number;
     take: number;
     asOfDate: Date;
@@ -133,6 +135,8 @@ export interface IInvoiceService {
       billingMonth?: number | undefined;
       status?: InvoiceStatus | undefined;
       overdueOnly?: "true" | "false" | undefined;
+      unpaidOnly?: "true" | "false" | undefined;
+      collectionStatus?: InvoiceCollectionStatus | undefined;
       page?: number | undefined;
       limit?: number | undefined;
     }

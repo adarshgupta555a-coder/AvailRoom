@@ -6,6 +6,7 @@ import type {
   CreateDraftInvoiceInput,
   IInvoiceRepository,
   IInvoiceService,
+  InvoiceCollectionStatus,
   InvoiceDetail,
   UpdateDraftInvoiceInput,
 } from "../interfaces/invoice.js";
@@ -39,6 +40,8 @@ export const createInvoiceService = (
       billingMonth?: number | undefined;
       status?: InvoiceStatus | undefined;
       overdueOnly?: "true" | "false" | undefined;
+      unpaidOnly?: "true" | "false" | undefined;
+      collectionStatus?: InvoiceCollectionStatus | undefined;
       page?: number | undefined;
       limit?: number | undefined;
     }
@@ -52,6 +55,8 @@ export const createInvoiceService = (
       billingMonth: query.billingMonth,
       status: query.status,
       overdueOnly: query.overdueOnly === "true",
+      unpaidOnly: query.unpaidOnly === "true",
+      collectionStatus: query.collectionStatus,
       skip: pagination.skip,
       take: pagination.limit,
       asOfDate,

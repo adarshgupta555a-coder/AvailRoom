@@ -69,6 +69,8 @@ export const invoiceListQuerySchema = z.object({
   billingMonth: z.coerce.number().int().min(1).max(12).optional(),
   status: z.enum(["DRAFT", "ISSUED", "VOID"]).optional(),
   overdueOnly: z.enum(["true", "false"]).optional(),
+  unpaidOnly: z.enum(["true", "false"]).optional(),
+  collectionStatus: z.enum(["PAID", "PARTIAL", "UNPAID"]).optional(),
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
 });

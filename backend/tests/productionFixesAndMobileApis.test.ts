@@ -419,4 +419,91 @@ describe("Production fixes, performance queries & mobile APIs", () => {
       expect.objectContaining({ where: { mobile_no: "+919876543210" } })
     );
   });
+
+  it("filters unpaidOnly and collectionStatus in invoiceRepository.listByOwner", async () => {
+    const mockInvoices = [
+      {
+        id: "inv-paid",
+        tenancyId: "ten-1",
+        billingMonth: 11,
+        billingYear: 2026,
+        issueDate: new Date("2026-11-01"),
+        dueDate: new Date("2026-11-05"),
+        status: "ISSUED",
+        totalAmount: { toFixed: () => "5000.00" },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        items: [
+          {
+            id: "i-1",
+            invoiceId: "inv-paid",
+            type: "RENT",
+            description: "Rent",
+            amount: { toFixed: () => "5000.00" },
+            createdAt: new Date(),
+            paymentAllocations: [
+              {
+                amount: { toFixed: () => "5000.00" },
+                payment: { status: "POSTED" },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "inv-partial",
+        tenancyId: "ten-1",
+        billingMonth: 12,
+        billingYear: 2026,
+        issueDate: new Date("2026-12-01"),
+        dueDate: new Date("2026-12-05"),
+        status: "ISSUED",
+        totalAmount: { toFixed: () => "5000.00" },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        items: [
+          {
+            id: "i-2",
+            invoiceId: "inv-partial",
+            type: "RENT",
+            description: "Rent",
+            amount: { toFixed: () => "5000.00" },
+            createdAt: new Date(),
+            paymentAllocations: [
+              {
+                amount: { toFixed: () => "2000.00" },
+                payment: { status: "POSTED" },
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    const repo = createInvoiceRepository({
+      invoice: {
+        findMany: vi.fn(async () => mockInvoices),
+      },
+    } as never);
+
+    const unpaidRes = await repo.listByOwner({
+      ownerId: "owner-1",
+      unpaidOnly: true,
+      skip: 0,
+      take: 20,
+      asOfDate: new Date("2026-12-20"),
+    });
+    expect(unpaidRes.items).toHaveLength(1);
+    expect(unpaidRes.items[0]?.id).toBe("inv-partial");
+
+    const partialRes = await repo.listByOwner({
+      ownerId: "owner-1",
+      collectionStatus: "PARTIAL",
+      skip: 0,
+      take: 20,
+      asOfDate: new Date("2026-12-20"),
+    });
+    expect(partialRes.items).toHaveLength(1);
+    expect(partialRes.items[0]?.id).toBe("inv-partial");
+  });
 });

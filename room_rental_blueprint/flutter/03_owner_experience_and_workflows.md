@@ -79,8 +79,10 @@ Bottom Navigation (5 primary tabs) + More Drawer:
   - Snapshots immutable monthly utility line item for `(tenancyId, roomId, utilityType, billingYear, billingMonth)`.
 
 ### E. Invoices, Explicit Partial Payments, Reversals & Deposits (`owner_billing`)
-- **Monthly Invoices:**
-  - `POST /api/v1/invoices/draft` → preview daily prorated rent (handles join, checkout, rent revisions) + month utility charges + optional `OTHER` items.
+- **Monthly Invoices (Rent + Meter Reading Breakdown + Pending Dues Filter):**
+  - Record `MeterReading` + `UtilityCharge` first so electricity/water charges are snapshotted, then call `POST /api/v1/invoices/draft` (`includeUtilityCharges: true`) → automatically combines **prorated `RENT` + `ELECTRICITY` / `WATER` meter charges + optional `OTHER` items** into one invoice.
+  - Display full line-item breakdown from `GET /api/v1/invoices/:id` (`items[]` showing `type`, `description`, `amount`, `allocatedAmount`, `remainingAmount`, plus `totalAmount`, `paidAmount`, `outstandingAmount`, `collectionStatus`).
+  - **Pending Dues vs History Tabs:** For the Owner's active collection / due list, call `GET /api/v1/invoices?unpaidOnly=true` (returns only `ISSUED` invoices with `outstandingAmount > 0`, i.e., `UNPAID` + `PARTIAL` + due/overdue). Keep fully `PAID` invoices under a separate **Paid / History** tab (`collectionStatus=PAID`).
   - Edit items/dueDate while `DRAFT` (`PATCH /api/v1/invoices/:id`) → `POST /:id/issue` → `POST /:id/void` (blocked if posted allocations exist). Note: **No Late Fees / Discounts**.
 - **Explicit Item-Wise Partial Payment (`POST /api/v1/payments`):**
   - Select `tenancyId`, enter `amount`, `method` (`CASH | UPI | BANK_TRANSFER | OTHER`), `paidOn`, optional `reference`.

@@ -54,7 +54,7 @@ All paths below are verified against the implemented Express backend (`backend/s
 - **Utilities, Invoices, Payments & Deposits:**
   - `GET /api/v1/rooms/:roomId/utility-configs`, `PUT /api/v1/rooms/:roomId/utility-configs/:utilityType`
   - `GET / POST /api/v1/rooms/:roomId/meter-readings`, `GET / POST /api/v1/utility-charges`
-  - `GET /api/v1/invoices`, `POST /api/v1/invoices/draft`, `GET / PATCH /api/v1/invoices/:id`, `POST /api/v1/invoices/:id/issue`, `POST /api/v1/invoices/:id/void`
+  - `GET /api/v1/invoices` *(filters: `tenancyId`, `billingYear`, `billingMonth`, `status`, `overdueOnly=true`, `unpaidOnly=true`, `collectionStatus=PAID|PARTIAL|UNPAID`)*, `POST /api/v1/invoices/draft`, `GET / PATCH /api/v1/invoices/:id`, `POST /api/v1/invoices/:id/issue`, `POST /api/v1/invoices/:id/void`
   - `GET / POST /api/v1/payments`, `GET /api/v1/payments/:id`, `POST /api/v1/payments/:id/reverse`
   - `GET /api/v1/deposits/:tenancyId`, `POST /api/v1/deposits/:tenancyId/transactions`, `POST /api/v1/deposits/:tenancyId/settle`
 - **Expenses, Reports, Exports & Audit Logs:**

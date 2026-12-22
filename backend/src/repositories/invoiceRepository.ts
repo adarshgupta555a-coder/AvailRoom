@@ -143,7 +143,11 @@ export const createInvoiceRepository = (
       },
     };
 
-    if (!filter.overdueOnly) {
+    const needsDerivedFilter = Boolean(
+      filter.overdueOnly || filter.unpaidOnly || filter.collectionStatus
+    );
+
+    if (!needsDerivedFilter) {
       const canCount = typeof prisma.invoice.count === "function";
       const [rows, counted] = await Promise.all([
         prisma.invoice.findMany({
@@ -167,26 +171,36 @@ export const createInvoiceRepository = (
       };
     }
 
-    // For overdueOnly, narrow at SQL level to ISSUED invoices with dueDate < asOfDate
-    const overdueWhere = {
+    // Narrow at SQL level to ISSUED invoices when filtering by overdue / unpaid / collectionStatus
+    const derivedWhere = {
       ...baseWhere,
-      status: "ISSUED" as const,
-      dueDate: { lt: filter.asOfDate },
+      status: filter.status ?? ("ISSUED" as const),
+      ...(filter.overdueOnly ? { dueDate: { lt: filter.asOfDate } } : {}),
     };
 
     const candidateRows = await prisma.invoice.findMany({
-      where: overdueWhere,
+      where: derivedWhere,
       include,
       orderBy,
     });
 
-    const overdueSummaries = candidateRows
+    const filteredSummaries = candidateRows
       .map((row) => toSummary(buildInvoiceDetail(row, filter.asOfDate)))
-      .filter((inv) => inv.isOverdue === true);
+      .filter((inv) => {
+        if (filter.overdueOnly && !inv.isOverdue) return false;
+        if (filter.unpaidOnly && inv.collectionStatus === "PAID") return false;
+        if (
+          filter.collectionStatus &&
+          inv.collectionStatus !== filter.collectionStatus
+        ) {
+          return false;
+        }
+        return true;
+      });
 
     return {
-      items: overdueSummaries.slice(filter.skip, filter.skip + filter.take),
-      total: overdueSummaries.length,
+      items: filteredSummaries.slice(filter.skip, filter.skip + filter.take),
+      total: filteredSummaries.length,
     };
   },
 
