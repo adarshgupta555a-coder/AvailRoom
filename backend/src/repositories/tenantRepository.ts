@@ -1,10 +1,23 @@
-import { conflict, notFound } from "../errors/appError.js";
-import type { PrismaClient, RecordState } from "../generated/prisma/client.js";
+import { badRequest, conflict, notFound } from "../errors/appError.js";
 import type {
+  Prisma,
+  PrismaClient,
+  RecordState,
+  UtilityType,
+} from "../generated/prisma/client.js";
+import type {
+  BulkImportTenantResultItem,
+  BulkImportTenantsResult,
   CreateTenantRepoData,
   ITenantRepository,
   TenantRecord,
 } from "../interfaces/tenant.js";
+import {
+  computePeakOverlapCount,
+  intervalsOverlap,
+} from "../utils/intervals.js";
+import { fromPaise, toPaise } from "../utils/money.js";
+import { runOwnerSerializedTransaction } from "./quotaHelper.js";
 
 const loginUserSelect = {
   id: true,
@@ -62,6 +75,305 @@ const toTenantRecord = (row: {
     gender: row.loginUser.gender,
   },
 });
+
+const recordOpeningMeterReadingInTx = async (
+  tx: Prisma.TransactionClient,
+  input: {
+    ownerId: string;
+    roomId: string;
+    utilityType: UtilityType;
+    reading: string;
+    readAt: Date;
+  }
+): Promise<void> => {
+  const latest = await tx.meterReading.findFirst({
+    where: {
+      ownerId: input.ownerId,
+      roomId: input.roomId,
+      utilityType: input.utilityType,
+    },
+    orderBy: [{ readAt: "desc" }, { createdAt: "desc" }],
+    select: { id: true, readAt: true, reading: true },
+  });
+
+  if (latest) {
+    if (input.readAt.getTime() <= latest.readAt.getTime()) {
+      throw conflict(
+        `Opening ${input.utilityType} meter readAt must be strictly after latest reading timestamp`
+      );
+    }
+    if (Number(input.reading) < Number(latest.reading.toFixed(3))) {
+      throw badRequest(
+        `Opening ${input.utilityType} meter reading cannot be less than previous reading`
+      );
+    }
+  }
+
+  await tx.meterReading.create({
+    data: {
+      ownerId: input.ownerId,
+      roomId: input.roomId,
+      utilityType: input.utilityType,
+      previousReadingId: latest?.id ?? null,
+      readAt: input.readAt,
+      reading: input.reading,
+      recordedById: input.ownerId,
+    },
+  });
+};
+
+const createTenantInTx = async (
+  tx: Prisma.TransactionClient,
+  data: CreateTenantRepoData
+): Promise<{
+  tenant: TenantRecord;
+  residency?: BulkImportTenantResultItem;
+}> => {
+  const user = await tx.user.create({
+    data: {
+      name: data.name,
+      mobile_no: data.mobile_no,
+      email: data.email,
+      password: data.passwordHash,
+      role: "TENANT",
+      address: data.address,
+      dateOfBirth: data.dateOfBirth,
+      birthYear: data.birthYear,
+      gender: data.gender,
+    },
+    select: loginUserSelect,
+  });
+
+  const defaultTenantRole = await tx.accessRole.findUnique({
+    where: {
+      accountRole_name: {
+        accountRole: "TENANT",
+        name: "TENANT",
+      },
+    },
+    select: { id: true, isActive: true },
+  });
+
+  if (defaultTenantRole && defaultTenantRole.isActive) {
+    await tx.userRoleAssignment.create({
+      data: {
+        userId: user.id,
+        roleId: defaultTenantRole.id,
+      },
+    });
+  }
+
+  const tenantRow = await tx.tenant.create({
+    data: {
+      user_id: user.id,
+      room_owner_user_id: data.ownerId,
+      portalEnabled: data.portalEnabled,
+      aadhaar_address: data.aadhaar_address,
+      aadhaar_number: data.aadhaar_number,
+      aadhaar_image: data.aadhaar_image,
+    },
+    include: { loginUser: { select: loginUserSelect } },
+  });
+
+  const tenant = toTenantRecord(tenantRow);
+  const resInput = data.existingResidency;
+  if (!resInput) {
+    return { tenant };
+  }
+
+  const room = resInput.roomId
+    ? await tx.room.findFirst({
+        where: { id: resInput.roomId, owner_id: data.ownerId },
+        select: {
+          id: true,
+          number: true,
+          recordState: true,
+          maxResidents: true,
+          asked_rent: true,
+        },
+      })
+    : await tx.room.findFirst({
+        where: {
+          owner_id: data.ownerId,
+          ...(resInput.propertyId ? { property_id: resInput.propertyId } : {}),
+          ...(resInput.roomNumber ? { number: resInput.roomNumber } : {}),
+        },
+        select: {
+          id: true,
+          number: true,
+          recordState: true,
+          maxResidents: true,
+          asked_rent: true,
+        },
+      });
+
+  if (!room) {
+    throw notFound(
+      resInput.roomNumber
+        ? `Room "${resInput.roomNumber}" not found`
+        : "Room not found"
+    );
+  }
+  if (room.recordState !== "ACTIVE") {
+    throw conflict(`Cannot assign archived room "${room.number}"`);
+  }
+
+  const resolvedRent =
+    resInput.monthlyRent ??
+    (room.asked_rent ? room.asked_rent.toFixed(2) : undefined);
+  if (!resolvedRent) {
+    throw badRequest(
+      `monthlyRent is required for room "${room.number}" because asked_rent is not set`
+    );
+  }
+
+  const roomOccupancies = await tx.occupancy.findMany({
+    where: { roomId: room.id, ownerId: data.ownerId },
+    select: { startsOn: true, endsOn: true },
+  });
+  const hasOverlap = roomOccupancies.some((occ) =>
+    intervalsOverlap(
+      { start: occ.startsOn, end: occ.endsOn },
+      { start: resInput.startsOn, end: resInput.endsOn }
+    )
+  );
+  if (hasOverlap) {
+    throw conflict(
+      `Room "${room.number}" is already occupied during the requested dates`
+    );
+  }
+
+  for (const member of resInput.members) {
+    if (member.joinedOn < resInput.startsOn) {
+      throw badRequest("Member joinedOn cannot be before tenancy startsOn");
+    }
+    if (resInput.endsOn && member.joinedOn >= resInput.endsOn) {
+      throw badRequest("Member joinedOn must be before tenancy endsOn");
+    }
+    if (member.leftOn && resInput.endsOn && member.leftOn > resInput.endsOn) {
+      throw badRequest("Member leftOn cannot exceed tenancy endsOn");
+    }
+  }
+
+  if (room.maxResidents !== null) {
+    const memberPeak = computePeakOverlapCount(
+      resInput.members.map((m) => ({ start: m.joinedOn, end: m.leftOn })),
+      resInput.startsOn,
+      resInput.endsOn
+    );
+    if (1 + memberPeak > room.maxResidents) {
+      throw conflict(
+        `Room "${room.number}" capacity exceeded (${1 + memberPeak}/${room.maxResidents} residents)`
+      );
+    }
+  }
+
+  const tenancy = await tx.tenancy.create({
+    data: {
+      tenantId: tenant.id,
+      ownerId: data.ownerId,
+      startsOn: resInput.startsOn,
+      endsOn: resInput.endsOn,
+      dueDay: resInput.dueDay,
+      status: "ACTIVE",
+    },
+    select: { id: true },
+  });
+
+  await tx.rentTerm.create({
+    data: {
+      tenancyId: tenancy.id,
+      monthlyRent: fromPaise(toPaise(resolvedRent)),
+      effectiveFrom: resInput.startsOn,
+      effectiveTo: resInput.endsOn,
+      reason: "Existing tenant onboarding",
+    },
+  });
+
+  await tx.occupancy.create({
+    data: {
+      tenancyId: tenancy.id,
+      ownerId: data.ownerId,
+      roomId: room.id,
+      startsOn: resInput.startsOn,
+      endsOn: resInput.endsOn,
+    },
+  });
+
+  if (resInput.members.length > 0) {
+    await tx.tenantMember.createMany({
+      data: resInput.members.map((m) => ({
+        tenancyId: tenancy.id,
+        name: m.name,
+        mobile: m.mobile,
+        email: m.email,
+        address: m.address,
+        dateOfBirth: m.dateOfBirth,
+        birthYear: m.birthYear,
+        gender: m.gender,
+        aadhaar_address: m.aadhaar_address,
+        aadhaar_number: m.aadhaar_number,
+        aadhaar_image: m.aadhaar_image,
+        relationship: m.relationship,
+        joinedOn: m.joinedOn,
+        leftOn: m.leftOn,
+      })),
+    });
+  }
+
+  if (resInput.securityDepositAmount) {
+    const depAmount = fromPaise(toPaise(resInput.securityDepositAmount));
+    const deposit = await tx.securityDeposit.create({
+      data: {
+        tenancyId: tenancy.id,
+        status: "HELD",
+      },
+      select: { id: true },
+    });
+    await tx.depositTransaction.create({
+      data: {
+        depositId: deposit.id,
+        type: "RECEIVED",
+        amount: depAmount,
+        reason: resInput.securityDepositReason ?? "Opening security deposit",
+      },
+    });
+  }
+
+  if (resInput.electricityMeterReading !== undefined) {
+    await recordOpeningMeterReadingInTx(tx, {
+      ownerId: data.ownerId,
+      roomId: room.id,
+      utilityType: "ELECTRICITY",
+      reading: resInput.electricityMeterReading,
+      readAt: resInput.meterReadAt,
+    });
+  }
+
+  if (resInput.waterMeterReading !== undefined) {
+    await recordOpeningMeterReadingInTx(tx, {
+      ownerId: data.ownerId,
+      roomId: room.id,
+      utilityType: "WATER",
+      reading: resInput.waterMeterReading,
+      readAt: resInput.meterReadAt,
+    });
+  }
+
+  return {
+    tenant,
+    residency: {
+      tenantId: tenant.id,
+      tenancyId: tenancy.id,
+      roomId: room.id,
+      roomNumber: room.number,
+      name: tenant.loginUser.name,
+      mobile_no: tenant.loginUser.mobile_no,
+      monthlyRent: fromPaise(toPaise(resolvedRent)),
+      dueDay: resInput.dueDay,
+    },
+  };
+};
 
 /**
  * Data Access Layer for primary Tenant records and owner-controlled tenant logins.
@@ -154,54 +466,35 @@ export const createTenantRepository = (
   },
 
   createWithLogin(data: CreateTenantRepoData): Promise<TenantRecord> {
-    return prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          name: data.name,
-          mobile_no: data.mobile_no,
-          email: data.email,
-          password: data.passwordHash,
-          role: "TENANT",
-          address: data.address,
-          dateOfBirth: data.dateOfBirth,
-          birthYear: data.birthYear,
-          gender: data.gender,
-        },
-        select: loginUserSelect,
+    if (!data.existingResidency) {
+      return prisma.$transaction(async (tx) => {
+        const { tenant } = await createTenantInTx(tx, data);
+        return tenant;
       });
+    }
 
-      const defaultTenantRole = await tx.accessRole.findUnique({
-        where: {
-          accountRole_name: {
-            accountRole: "TENANT",
-            name: "TENANT",
-          },
-        },
-        select: { id: true, isActive: true },
-      });
+    return runOwnerSerializedTransaction(prisma, data.ownerId, async (tx) => {
+      const { tenant } = await createTenantInTx(tx, data);
+      return tenant;
+    });
+  },
 
-      if (defaultTenantRole && defaultTenantRole.isActive) {
-        await tx.userRoleAssignment.create({
-          data: {
-            userId: user.id,
-            roleId: defaultTenantRole.id,
-          },
-        });
+  bulkImportWithResidency(
+    ownerId: string,
+    items: CreateTenantRepoData[]
+  ): Promise<BulkImportTenantsResult> {
+    return runOwnerSerializedTransaction(prisma, ownerId, async (tx) => {
+      const results: BulkImportTenantResultItem[] = [];
+      for (const item of items) {
+        const { residency } = await createTenantInTx(tx, item);
+        if (residency) {
+          results.push(residency);
+        }
       }
-
-      const tenant = await tx.tenant.create({
-        data: {
-          user_id: user.id,
-          room_owner_user_id: data.ownerId,
-          portalEnabled: data.portalEnabled,
-          aadhaar_address: data.aadhaar_address,
-          aadhaar_number: data.aadhaar_number,
-          aadhaar_image: data.aadhaar_image,
-        },
-        include: { loginUser: { select: loginUserSelect } },
-      });
-
-      return toTenantRecord(tenant);
+      return {
+        importedCount: results.length,
+        items: results,
+      };
     });
   },
 

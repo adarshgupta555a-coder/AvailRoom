@@ -13,17 +13,30 @@ const positiveMoneyStringSchema = moneyStringSchema.refine(
   "Amount must be greater than zero"
 );
 
+const memberMobileSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[1-9]\d{9,14}$/, "Valid roommate mobile number is required");
+
+const memberAadhaarSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\d{4}[-\s]?\d{4}[-\s]?\d{4}$/,
+    "Valid 12-digit roommate Aadhaar number is required"
+  );
+
 export const initialMemberSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
-    mobile: z.string().trim().max(20).nullable().optional(),
+    mobile: memberMobileSchema,
     email: z.string().trim().email().toLowerCase().nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
     dateOfBirth: z.string().date().nullable().optional(),
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
     gender: z.string().trim().max(30).nullable().optional(),
     aadhaar_address: z.string().trim().max(300).nullable().optional(),
-    aadhaar_number: z.string().trim().max(20).nullable().optional(),
+    aadhaar_number: memberAadhaarSchema,
     aadhaar_image: z.string().trim().max(500).nullable().optional(),
     relationship: z.string().trim().max(60).nullable().optional(),
     joinedOn: z.string().date("joinedOn must be YYYY-MM-DD").optional(),
@@ -45,6 +58,7 @@ export const createTenancySchema = z
     roomId: z.string().uuid("Valid roomId is required"),
     startsOn: z.string().date("startsOn must be YYYY-MM-DD"),
     endsOn: z.string().date("endsOn must be YYYY-MM-DD").nullable().optional(),
+    dueDay: z.number().int().min(1).max(28).nullable().optional(),
     monthlyRent: moneyStringSchema,
     rentReason: z.string().trim().max(300).optional(),
     createSecurityDeposit: z.boolean().default(false),
@@ -72,14 +86,14 @@ export const tenancyListQuerySchema = z.object({
 export const addMemberSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
-    mobile: z.string().trim().max(20).nullable().optional(),
+    mobile: memberMobileSchema,
     email: z.string().trim().email().toLowerCase().nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
     dateOfBirth: z.string().date().nullable().optional(),
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
     gender: z.string().trim().max(30).nullable().optional(),
     aadhaar_address: z.string().trim().max(300).nullable().optional(),
-    aadhaar_number: z.string().trim().max(20).nullable().optional(),
+    aadhaar_number: memberAadhaarSchema,
     aadhaar_image: z.string().trim().max(500).nullable().optional(),
     relationship: z.string().trim().max(60).nullable().optional(),
     joinedOn: z.string().date("joinedOn must be YYYY-MM-DD"),

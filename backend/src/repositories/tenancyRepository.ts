@@ -102,6 +102,7 @@ const toTenancyRecord = (row: {
   ownerId: string;
   startsOn: Date;
   endsOn: Date | null;
+  dueDay?: number | null | undefined;
   status: TenancyStatus;
   checkedOutAt: Date | null;
   checkoutReason: string | null;
@@ -138,6 +139,7 @@ const toTenancyRecord = (row: {
     ownerId: row.ownerId,
     startsOn: row.startsOn,
     endsOn: row.endsOn,
+    ...(row.dueDay !== undefined ? { dueDay: row.dueDay } : {}),
     status: row.status,
     checkedOutAt: row.checkedOutAt,
     checkoutReason: row.checkoutReason,
@@ -345,6 +347,7 @@ export const createTenancyRepository = (
           ownerId,
           startsOn: data.startsOn,
           endsOn: data.endsOn,
+          ...(data.dueDay !== undefined ? { dueDay: data.dueDay } : {}),
           status: "ACTIVE",
         },
       });

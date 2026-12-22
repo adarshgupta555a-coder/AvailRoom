@@ -42,17 +42,24 @@ Bottom Navigation (5 primary tabs) + More Drawer:
   - **Archive Guard:** Archiving a property or room with active/future occupancy returns `409 Conflict`—show exact conflicting tenancy alert.
   - **Property-Level Electricity Rates:** Manage effective-dated `effectiveFrom`, `unitRate` (up to 4 decimals), `fixedCharge`. Note in UI: *"Electricity rates are configured at property level only (room overrides are not used)."*
 
-### C. Primary Tenants, Tenancies, Members, Transfers & Checkout (`owner_tenancies`)
-- **Primary Tenant & Portal Toggle:**
-  - `POST /api/v1/tenants`: Creates `Tenant` + `User(TENANT)` login. Password is required **only if** `portalEnabled: true`.
+### C. Primary Tenants, Existing Resident Onboarding, Bulk Import & Checkout (`owner_tenancies`)
+- **Primary Tenant + "Existing Tenant" ON/OFF Switch (`POST /api/v1/tenants`):**
+  - Creates `Tenant` + `User(TENANT)` login. Password is required **only if** `portalEnabled: true`.
+  - **Existing Tenant Switch (`isExistingTenant: bool`, default `false`):**
+    - When **OFF**: creates only the tenant profile (can be assigned to a room later via `POST /api/v1/tenancies`).
+    - When **ON**: reveal extra existing-residency fields in the form — `roomId` (or `propertyId` + `roomNumber`), `startsOn` (move-in date), `monthlyRent` (auto-defaults to room's `asked_rent` if omitted), `dueDay` (`1..28` per-tenant monthly due day), optional `securityDepositAmount`, optional `electricityMeterReading` / `waterMeterReading` + `meterReadAt`, and optional `members[]` — and submit all atomically in one `POST /api/v1/tenants` call!
+  - **Bulk Import Existing Tenants (JSON File + Sample Download):**
+    - Provide **"Download Sample JSON"** button calling `GET /api/v1/tenants/bulk-import/sample` (saves `tenants-bulk-import-sample.json`).
+    - Provide **"Import JSON File"** picker calling `POST /api/v1/tenants/bulk-import` (`multipart/form-data` `file` field or JSON body `{ propertyId?, tenants: [...] }`). Atomically imports up to 100 existing residents with their room number/ID, rent, `dueDay`, deposit, opening meter readings, and co-residents (rolls back whole batch on any conflict).
   - `PUT /api/v1/tenants/:id/login`: Toggle `portalEnabled` ON/OFF or set new password (immediate JWT revocation when switched OFF!).
+  - `POST /api/v1/tenants/:id/archive`: Soft-archive tenant and revoke portal login (blocked if active tenancy exists).
   - Show Aadhaar fields (`aadhaar_number`, `aadhaar_address`, `aadhaar_image`, `is_aadhaar_verified`) **only** inside Owner's tenant detail screen—never cache unencrypted images to public gallery.
 - **Tenancy Creation (`POST /api/v1/tenancies`):**
   - Atomically creates `Tenancy`, initial `RentTerm`, initial `Occupancy`, optional initial `TenantMember[]`, and optional initial `SecurityDeposit`.
   - Live client validation: `1 (primary) + active members <= room.maxResidents` (when `maxResidents != null`).
   - Supports `[startsOn, endsOn)` exclusive end date.
 - **Members Management (`/:id/members`):**
-  - Add (`POST`), Edit (`PATCH`), Mark Left (`POST /:memberId/leave` with `leftOn` date). Show banner: *"Member departure preserves tenancy and history."*
+  - Add (`POST`), Edit (`PATCH`), Mark Left (`POST /:memberId/leave` with `leftOn` date). **Required for every roommate/member:** `name`, `mobile` (valid phone), and `aadhaar_number` (12-digit Aadhaar). Show banner: *"Member departure preserves tenancy and history."*
 - **Rent Revisions (`POST /:id/rent-terms`):**
   - Specify `effectiveFrom`, `monthlyRent`, optional `reason`. Non-overlapping periods enforced; previous `ISSUED` invoices remain untouched.
 - **Room Transfer (`POST /:id/transfer`):**

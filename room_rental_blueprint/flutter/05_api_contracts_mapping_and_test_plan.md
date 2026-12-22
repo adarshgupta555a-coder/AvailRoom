@@ -43,8 +43,10 @@ All paths below are verified against the implemented Express backend (`backend/s
   - `GET / POST /api/v1/properties/:propertyId/rooms`, `POST /api/v1/properties/:propertyId/rooms/bulk` *(supports `categoryId` auto-pricing)*
   - `GET / PATCH /api/v1/rooms/:id`, `POST /api/v1/rooms/:id/archive`
   - `POST /api/v1/uploads` *(multipart `file`, max 5MB JPEG/PNG/WEBP/PDF → `{ url, filename, mimeType, size, storage }`)*
-- **Tenants, Tenancies, Members, Transfers & Checkout:**
-  - `GET / POST /api/v1/tenants`, `GET / PATCH /api/v1/tenants/:id`, `PUT /api/v1/tenants/:id/login`, `POST /api/v1/tenants/:id/archive`
+- **Tenants, Bulk Import, Tenancies, Members, Transfers & Checkout:**
+  - `GET / POST /api/v1/tenants` *(supports `isExistingTenant: true` with `roomId`, `startsOn`, `monthlyRent`, `dueDay`, `securityDepositAmount`, `electricityMeterReading`, `members`)*
+  - `GET /api/v1/tenants/bulk-import/sample` *(downloads sample JSON template)*, `POST /api/v1/tenants/bulk-import` *(JSON body or multipart `.json` file)*
+  - `GET / PATCH /api/v1/tenants/:id`, `PUT /api/v1/tenants/:id/login`, `POST /api/v1/tenants/:id/archive`
   - `GET / POST /api/v1/tenancies` *(list includes `currentMonthlyRent` & `activeRentTerm`)*, `GET /api/v1/tenancies/:id`
   - `GET / POST /api/v1/tenancies/:id/members`, `PATCH /api/v1/tenancies/:id/members/:memberId`, `POST /api/v1/tenancies/:id/members/:memberId/leave`
   - `GET / POST /api/v1/tenancies/:id/rent-terms`

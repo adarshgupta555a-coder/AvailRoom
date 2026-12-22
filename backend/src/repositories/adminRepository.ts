@@ -147,7 +147,7 @@ export const createAdminRepository = (
                 id: true,
                 startsOn: true,
                 occupancies: {
-                  where: { endedOn: null },
+                  where: { endsOn: null },
                   select: {
                     room: {
                       select: {
@@ -179,10 +179,12 @@ export const createAdminRepository = (
       createdAt: owner.createdAt,
       propertyCount: owner._count.ownedProperties,
       roomCount: owner._count.ownedRooms,
-      tenantCount: owner._count.ownedTenants,
-      subscriptions: owner.subscriptions.map(toSubscriptionRecord),
-      payments: owner.subscriptionPayments.map(toSubscriptionPaymentRecord),
-      properties: owner.ownedProperties.map((prop) => ({
+      tenantCount: owner._count.ownedTenants ?? 0,
+      subscriptions: (owner.subscriptions ?? []).map(toSubscriptionRecord),
+      payments: (owner.subscriptionPayments ?? []).map(
+        toSubscriptionPaymentRecord
+      ),
+      properties: (owner.ownedProperties ?? []).map((prop) => ({
         id: prop.id,
         name: prop.name,
         addressLine1: prop.addressLine1,
@@ -192,11 +194,12 @@ export const createAdminRepository = (
         roomCount: prop._count.rooms,
         createdAt: prop.createdAt,
       })),
-      rooms: owner.ownedRooms.map((room) => ({
+      rooms: (owner.ownedRooms ?? []).map((room) => ({
         id: room.id,
         number: room.number,
         floor: room.floor,
-        asked_rent: room.asked_rent !== null ? room.asked_rent.toString() : null,
+        asked_rent:
+          room.asked_rent !== null ? room.asked_rent.toString() : null,
         isAc: room.isAc,
         attachedBathroom: room.attachedBathroom,
         isFurnished: room.isFurnished,
@@ -204,7 +207,7 @@ export const createAdminRepository = (
         propertyId: room.property_id,
         propertyName: room.property.name,
       })),
-      tenants: owner.ownedTenants.map((tenant) => {
+      tenants: (owner.ownedTenants ?? []).map((tenant) => {
         const activeTenancy = tenant.tenancies[0];
         const activeOccupancy = activeTenancy?.occupancies[0];
         return {

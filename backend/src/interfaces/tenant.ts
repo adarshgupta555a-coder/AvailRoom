@@ -1,5 +1,6 @@
 import type { RecordState } from "../generated/prisma/enums.js";
 import type { PaginationMeta } from "../utils/pagination.js";
+import type { InitialMemberInput } from "./tenancy.js";
 
 export interface TenantLoginSummary {
   id: string;
@@ -27,6 +28,22 @@ export interface TenantRecord {
   loginUser: TenantLoginSummary;
 }
 
+export interface ExistingResidencyInput {
+  roomId?: string | undefined;
+  propertyId?: string | undefined;
+  roomNumber?: string | undefined;
+  startsOn: string;
+  endsOn?: string | null | undefined;
+  monthlyRent?: string | undefined;
+  dueDay?: number | null | undefined;
+  securityDepositAmount?: string | undefined;
+  securityDepositReason?: string | undefined;
+  electricityMeterReading?: string | undefined;
+  waterMeterReading?: string | undefined;
+  meterReadAt?: string | undefined;
+  members?: InitialMemberInput[] | undefined;
+}
+
 export interface CreateTenantInput {
   name: string;
   mobile_no: string;
@@ -40,6 +57,50 @@ export interface CreateTenantInput {
   aadhaar_address?: string | null | undefined;
   aadhaar_number?: string | null | undefined;
   aadhaar_image?: string | null | undefined;
+  isExistingTenant?: boolean | undefined;
+  roomId?: string | undefined;
+  propertyId?: string | undefined;
+  roomNumber?: string | undefined;
+  startsOn?: string | undefined;
+  endsOn?: string | null | undefined;
+  monthlyRent?: string | undefined;
+  dueDay?: number | null | undefined;
+  securityDepositAmount?: string | undefined;
+  securityDepositReason?: string | undefined;
+  electricityMeterReading?: string | undefined;
+  waterMeterReading?: string | undefined;
+  meterReadAt?: string | undefined;
+  members?: InitialMemberInput[] | undefined;
+}
+
+export interface ExistingResidencyRepoData {
+  roomId?: string | undefined;
+  propertyId?: string | undefined;
+  roomNumber?: string | undefined;
+  startsOn: Date;
+  endsOn: Date | null;
+  monthlyRent?: string | undefined;
+  dueDay: number | null;
+  securityDepositAmount?: string | undefined;
+  securityDepositReason?: string | undefined;
+  electricityMeterReading?: string | undefined;
+  waterMeterReading?: string | undefined;
+  meterReadAt: Date;
+  members: Array<{
+    name: string;
+    mobile: string | null;
+    email: string | null;
+    address: string | null;
+    dateOfBirth: Date | null;
+    birthYear: number | null;
+    gender: string | null;
+    aadhaar_address: string | null;
+    aadhaar_number: string | null;
+    aadhaar_image: string | null;
+    relationship: string | null;
+    joinedOn: Date;
+    leftOn: Date | null;
+  }>;
 }
 
 export interface CreateTenantRepoData {
@@ -56,6 +117,32 @@ export interface CreateTenantRepoData {
   aadhaar_address: string | null;
   aadhaar_number: string | null;
   aadhaar_image: string | null;
+  existingResidency?: ExistingResidencyRepoData | undefined;
+}
+
+export interface BulkImportTenantResultItem {
+  tenantId: string;
+  tenancyId: string;
+  roomId: string;
+  roomNumber: string;
+  name: string;
+  mobile_no: string;
+  monthlyRent: string;
+  dueDay: number | null;
+}
+
+export interface BulkImportTenantsInput {
+  propertyId?: string | undefined;
+  tenants: Array<
+    Omit<CreateTenantInput, "isExistingTenant" | "startsOn"> & {
+      startsOn: string;
+    }
+  >;
+}
+
+export interface BulkImportTenantsResult {
+  importedCount: number;
+  items: BulkImportTenantResultItem[];
 }
 
 export interface UpdateTenantInput {
@@ -121,6 +208,10 @@ export interface ITenantRepository {
     }
   ): Promise<TenantRecord>;
   archiveForOwner?(tenantId: string, ownerId: string): Promise<TenantRecord>;
+  bulkImportWithResidency?(
+    ownerId: string,
+    items: CreateTenantRepoData[]
+  ): Promise<BulkImportTenantsResult>;
   isPortalActiveForUser(userId: string): Promise<boolean>;
 }
 
@@ -150,4 +241,8 @@ export interface ITenantService {
     input: UpdateTenantLoginInput
   ): Promise<TenantRecord>;
   archiveTenant?(ownerId: string, tenantId: string): Promise<TenantRecord>;
+  bulkImportTenants?(
+    ownerId: string,
+    input: BulkImportTenantsInput
+  ): Promise<BulkImportTenantsResult>;
 }

@@ -85,6 +85,7 @@ export const createTenancyService = (
       roomId: input.roomId,
       startsOn,
       endsOn,
+      dueDay: input.dueDay ?? null,
       monthlyRent: input.monthlyRent,
       rentReason: input.rentReason,
       createSecurityDeposit: input.createSecurityDeposit,

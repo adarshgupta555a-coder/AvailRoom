@@ -91,6 +91,7 @@ import {
   portalPaymentQuerySchema,
 } from "../validators/tenantPortalValidator.js";
 import {
+  bulkImportTenantsSchema,
   createTenantSchema,
   tenantListQuerySchema,
   updateTenantLoginSchema,
@@ -307,6 +308,7 @@ export const createSwaggerSpec = (
     CreateRoomCategoryRequest: zodToOpenApiSchema(createRoomCategorySchema),
     UpdateRoomCategoryRequest: zodToOpenApiSchema(updateRoomCategorySchema),
     CreateTenantRequest: zodToOpenApiSchema(createTenantSchema),
+    BulkImportTenantsRequest: zodToOpenApiSchema(bulkImportTenantsSchema),
     UpdateTenantRequest: zodToOpenApiSchema(updateTenantSchema),
     UpdateTenantLoginRequest: zodToOpenApiSchema(updateTenantLoginSchema),
     CreateTenancyRequest: zodToOpenApiSchema(createTenancySchema),
@@ -1086,11 +1088,35 @@ export const createSwaggerSpec = (
         parameters: zodToQueryParams(tenantListQuerySchema),
         responseSchema: listEnvelope("Tenant"),
       }),
-      post: op("Tenants", "Create primary tenant profile + optional login", {
-        requestBodyRef: "CreateTenantRequest",
-        responseStatus: "201",
-        responseSchema: wrappedObjectEnvelope("tenant", "Tenant"),
-      }),
+      post: op(
+        "Tenants",
+        "Create primary tenant profile + optional login & existing residency",
+        {
+          requestBodyRef: "CreateTenantRequest",
+          responseStatus: "201",
+          responseSchema: wrappedObjectEnvelope("tenant", "Tenant"),
+        }
+      ),
+    },
+    "/api/v1/tenants/bulk-import/sample": {
+      get: op(
+        "Tenants",
+        "Download sample JSON template for bulk importing existing tenants",
+        {
+          binaryContentType: "application/json",
+          responseDescription: "Sample JSON file for bulk tenant import",
+        }
+      ),
+    },
+    "/api/v1/tenants/bulk-import": {
+      post: op(
+        "Tenants",
+        "Atomically bulk import existing tenants (JSON body or multipart .json file)",
+        {
+          requestBodyRef: "BulkImportTenantsRequest",
+          responseStatus: "201",
+        }
+      ),
     },
     "/api/v1/tenants/{id}": {
       get: op("Tenants", "Get primary tenant profile", {

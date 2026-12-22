@@ -1,10 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { conflict, notFound } from "../errors/appError.js";
+import { badRequest, conflict, notFound } from "../errors/appError.js";
 import type { RecordState } from "../generated/prisma/enums.js";
 import type { IAuditService } from "../interfaces/audit.js";
 import type { PasswordHasher } from "../interfaces/security.js";
+import type { InitialMemberInput } from "../interfaces/tenancy.js";
 import type {
+  BulkImportTenantsInput,
+  BulkImportTenantsResult,
   CreateTenantInput,
+  ExistingResidencyRepoData,
   ITenantRepository,
   ITenantService,
   TenantRecord,
@@ -13,6 +17,60 @@ import type {
 } from "../interfaces/tenant.js";
 import { parseUtcDate } from "../utils/intervals.js";
 import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
+
+const buildExistingResidencyRepoData = (input: {
+  roomId?: string | undefined;
+  propertyId?: string | undefined;
+  roomNumber?: string | undefined;
+  startsOn: string;
+  endsOn?: string | null | undefined;
+  monthlyRent?: string | undefined;
+  dueDay?: number | null | undefined;
+  securityDepositAmount?: string | undefined;
+  securityDepositReason?: string | undefined;
+  electricityMeterReading?: string | undefined;
+  waterMeterReading?: string | undefined;
+  meterReadAt?: string | undefined;
+  members?: InitialMemberInput[] | undefined;
+}): ExistingResidencyRepoData => {
+  const startsOn = parseUtcDate(input.startsOn);
+  const endsOn = input.endsOn ? parseUtcDate(input.endsOn) : null;
+  const meterReadAt = input.meterReadAt
+    ? /^\d{4}-\d{2}-\d{2}$/.test(input.meterReadAt)
+      ? parseUtcDate(input.meterReadAt)
+      : new Date(input.meterReadAt)
+    : startsOn;
+
+  return {
+    roomId: input.roomId,
+    propertyId: input.propertyId,
+    roomNumber: input.roomNumber,
+    startsOn,
+    endsOn,
+    monthlyRent: input.monthlyRent,
+    dueDay: input.dueDay ?? null,
+    securityDepositAmount: input.securityDepositAmount,
+    securityDepositReason: input.securityDepositReason,
+    electricityMeterReading: input.electricityMeterReading,
+    waterMeterReading: input.waterMeterReading,
+    meterReadAt,
+    members: (input.members ?? []).map((m) => ({
+      name: m.name,
+      mobile: m.mobile ?? null,
+      email: m.email ?? null,
+      address: m.address ?? null,
+      dateOfBirth: m.dateOfBirth ? parseUtcDate(m.dateOfBirth) : null,
+      birthYear: m.birthYear ?? null,
+      gender: m.gender ?? null,
+      aadhaar_address: m.aadhaar_address ?? null,
+      aadhaar_number: m.aadhaar_number ?? null,
+      aadhaar_image: m.aadhaar_image ?? null,
+      relationship: m.relationship ?? null,
+      joinedOn: m.joinedOn ? parseUtcDate(m.joinedOn) : startsOn,
+      leftOn: m.leftOn ? parseUtcDate(m.leftOn) : null,
+    })),
+  };
+};
 
 export interface TenantServiceDeps {
   tenantRepo: ITenantRepository;
@@ -76,6 +134,29 @@ export const createTenantService = (
     const rawPassword = input.password ?? randomBytes(32).toString("hex");
     const passwordHash = await deps.passwordHasher.hash(rawPassword);
 
+    if (input.isExistingTenant && !input.startsOn) {
+      throw badRequest("startsOn is required when isExistingTenant is true");
+    }
+
+    const existingResidency =
+      input.isExistingTenant && input.startsOn
+        ? buildExistingResidencyRepoData({
+            roomId: input.roomId,
+            propertyId: input.propertyId,
+            roomNumber: input.roomNumber,
+            startsOn: input.startsOn,
+            endsOn: input.endsOn,
+            monthlyRent: input.monthlyRent,
+            dueDay: input.dueDay,
+            securityDepositAmount: input.securityDepositAmount,
+            securityDepositReason: input.securityDepositReason,
+            electricityMeterReading: input.electricityMeterReading,
+            waterMeterReading: input.waterMeterReading,
+            meterReadAt: input.meterReadAt,
+            members: input.members,
+          })
+        : undefined;
+
     const created = await deps.tenantRepo.createWithLogin({
       ownerId,
       name: input.name,
@@ -90,6 +171,7 @@ export const createTenantService = (
       aadhaar_address: input.aadhaar_address ?? null,
       aadhaar_number: input.aadhaar_number ?? null,
       aadhaar_image: input.aadhaar_image ?? null,
+      ...(existingResidency ? { existingResidency } : {}),
     });
 
     await deps.auditService.record({
@@ -101,6 +183,7 @@ export const createTenantService = (
         name: created.loginUser.name,
         mobile_no: created.loginUser.mobile_no,
         portalEnabled: created.portalEnabled,
+        isExistingTenant: Boolean(input.isExistingTenant),
       },
     });
 
@@ -241,5 +324,85 @@ export const createTenantService = (
     });
 
     return archived;
+  },
+
+  async bulkImportTenants(
+    ownerId: string,
+    input: BulkImportTenantsInput
+  ): Promise<BulkImportTenantsResult> {
+    if (!deps.tenantRepo.bulkImportWithResidency) {
+      throw notFound("Bulk tenant import is not supported");
+    }
+
+    for (const item of input.tenants) {
+      const existing = await deps.tenantRepo.existsUserByEmailOrMobile(
+        item.email ?? null,
+        item.mobile_no
+      );
+      if (existing.mobileExists) {
+        throw conflict(
+          `Mobile number "${item.mobile_no}" is already registered`
+        );
+      }
+      if (existing.emailExists) {
+        throw conflict(`Email "${item.email}" is already registered`);
+      }
+    }
+
+    const repoItems = await Promise.all(
+      input.tenants.map(async (item) => {
+        const rawPassword = item.password ?? randomBytes(32).toString("hex");
+        const passwordHash = await deps.passwordHasher.hash(rawPassword);
+
+        return {
+          ownerId,
+          name: item.name,
+          mobile_no: item.mobile_no,
+          email: item.email ?? null,
+          passwordHash,
+          portalEnabled: item.portalEnabled,
+          address: item.address ?? null,
+          dateOfBirth: item.dateOfBirth ? parseUtcDate(item.dateOfBirth) : null,
+          birthYear: item.birthYear ?? null,
+          gender: item.gender ?? null,
+          aadhaar_address: item.aadhaar_address ?? null,
+          aadhaar_number: item.aadhaar_number ?? null,
+          aadhaar_image: item.aadhaar_image ?? null,
+          existingResidency: buildExistingResidencyRepoData({
+            roomId: item.roomId,
+            propertyId: item.propertyId ?? input.propertyId,
+            roomNumber: item.roomNumber,
+            startsOn: item.startsOn,
+            endsOn: item.endsOn,
+            monthlyRent: item.monthlyRent,
+            dueDay: item.dueDay,
+            securityDepositAmount: item.securityDepositAmount,
+            securityDepositReason: item.securityDepositReason,
+            electricityMeterReading: item.electricityMeterReading,
+            waterMeterReading: item.waterMeterReading,
+            meterReadAt: item.meterReadAt,
+            members: item.members,
+          }),
+        };
+      })
+    );
+
+    const result = await deps.tenantRepo.bulkImportWithResidency(
+      ownerId,
+      repoItems
+    );
+
+    await deps.auditService.record({
+      actorId: ownerId,
+      action: "CREATE",
+      entityType: "TENANT_BULK_IMPORT",
+      entityId: ownerId,
+      newValues: {
+        importedCount: result.importedCount,
+        tenancyIds: result.items.map((i) => i.tenancyId),
+      },
+    });
+
+    return result;
   },
 });

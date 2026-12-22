@@ -872,7 +872,18 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
         startsOn: "2026-01-01",
         monthlyRent: "9000.00",
         securityDepositAmount: "18000.00",
-        members: [{ name: "M1" }, { name: "M2" }],
+        members: [
+          {
+            name: "M1",
+            mobile: "9800001001",
+            aadhaar_number: "111122223333",
+          },
+          {
+            name: "M2",
+            mobile: "9800001002",
+            aadhaar_number: "111122224444",
+          },
+        ],
       });
     expect(failCap.status).toBe(409);
     expect(store.tenancies).toHaveLength(0);
@@ -889,7 +900,14 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
         endsOn: "2026-04-01",
         monthlyRent: "9000.00",
         securityDepositAmount: "18000.00",
-        members: [{ name: "Spouse", relationship: "Spouse" }],
+        members: [
+          {
+            name: "Spouse",
+            mobile: "9800001003",
+            aadhaar_number: "111122225555",
+            relationship: "Spouse",
+          },
+        ],
       });
     expect(ok.status).toBe(201);
     expect(ok.body.data.tenancy.currentOccupancy.roomId).toBe(ROOM_101);
@@ -946,7 +964,12 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
     const m1 = await request(container.app)
       .post(`/api/v1/tenancies/${tenancyId}/members`)
       .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Brother", joinedOn: "2026-01-10" });
+      .send({
+        name: "Brother",
+        mobile: "9800001004",
+        aadhaar_number: "111122226666",
+        joinedOn: "2026-01-10",
+      });
     expect(m1.status).toBe(201);
     const m1Id = m1.body.data.member.id as string;
 
@@ -954,7 +977,12 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
     const m2Blocked = await request(container.app)
       .post(`/api/v1/tenancies/${tenancyId}/members`)
       .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Friend", joinedOn: "2026-02-01" });
+      .send({
+        name: "Friend",
+        mobile: "9800001005",
+        aadhaar_number: "111122227777",
+        joinedOn: "2026-02-01",
+      });
     expect(m2Blocked.status).toBe(409);
 
     // Mark Member 1 left on 2026-03-01 -> tenancy remains ACTIVE
@@ -974,7 +1002,12 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
     const m2Ok = await request(container.app)
       .post(`/api/v1/tenancies/${tenancyId}/members`)
       .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Cousin", joinedOn: "2026-03-01" });
+      .send({
+        name: "Cousin",
+        mobile: "9800001006",
+        aadhaar_number: "111122228888",
+        joinedOn: "2026-03-01",
+      });
     expect(m2Ok.status).toBe(201);
   });
 
@@ -1070,7 +1103,13 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
         roomId: ROOM_101, // maxResidents=2
         startsOn: "2026-01-01",
         monthlyRent: "8000.00",
-        members: [{ name: "Roommate" }],
+        members: [
+          {
+            name: "Roommate",
+            mobile: "9800001007",
+            aadhaar_number: "111122229999",
+          },
+        ],
       });
     const tenancyId = tenRes.body.data.tenancy.id as string;
 

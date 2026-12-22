@@ -76,6 +76,7 @@ export interface TenancyRecord {
   ownerId: string;
   startsOn: Date;
   endsOn: Date | null;
+  dueDay?: number | null | undefined;
   status: TenancyStatus;
   checkedOutAt: Date | null;
   checkoutReason: string | null;
@@ -115,6 +116,7 @@ export interface CreateTenancyInput {
   roomId: string;
   startsOn: string;
   endsOn?: string | null | undefined;
+  dueDay?: number | null | undefined;
   monthlyRent: string;
   rentReason?: string | undefined;
   createSecurityDeposit: boolean;
@@ -203,6 +205,7 @@ export interface ITenancyRepository {
       roomId: string;
       startsOn: Date;
       endsOn: Date | null;
+      dueDay?: number | null | undefined;
       monthlyRent: string;
       rentReason?: string | undefined;
       createSecurityDeposit: boolean;

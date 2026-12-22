@@ -75,6 +75,7 @@ export const createJobAutomationService = (
           ownerId: true,
           startsOn: true,
           endsOn: true,
+          dueDay: true,
           tenant: { select: { user_id: true } },
         },
       });
@@ -98,6 +99,12 @@ export const createJobAutomationService = (
 
       for (const tenancy of eligible) {
         try {
+          const tenancyDueDay = (tenancy as { dueDay?: number | null }).dueDay;
+          const tenancyDueDate =
+            tenancyDueDay && tenancyDueDay >= 1 && tenancyDueDay <= 28
+              ? new Date(Date.UTC(billingYear, billingMonth - 1, tenancyDueDay))
+              : dueDate;
+
           const draft = await deps.invoiceRepo.createDraftAtomically(
             tenancy.ownerId,
             {
@@ -105,7 +112,7 @@ export const createJobAutomationService = (
               billingYear,
               billingMonth,
               issueDate: asOfDate,
-              dueDate,
+              dueDate: tenancyDueDate,
               includeUtilityCharges: true,
               extraItems: [],
             },

@@ -434,6 +434,7 @@ model Tenancy {
   ownerId         String           @db.Uuid
   startsOn        DateTime         @db.Date
   endsOn          DateTime?        @db.Date
+  dueDay          Int?
   status          TenancyStatus    @default(ACTIVE)
   checkedOutAt    DateTime?        @db.Timestamptz(3)
   checkoutReason  String?
