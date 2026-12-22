@@ -41,6 +41,7 @@ export const createRoomController = (
     const query = roomListQuerySchema.parse(req.query);
     const result = await deps.roomService.listAllRooms?.(ownerId, {
       propertyId: query.propertyId,
+      categoryId: query.categoryId,
       recordState: query.recordState,
       occupancyStatus: query.occupancyStatus ?? query.status,
       page: query.page,
@@ -62,7 +63,10 @@ export const createRoomController = (
     );
     const { propertyId } = propertyIdParamSchema.parse(req.params);
     const query = roomListQuerySchema.parse(req.query);
-    const result = await deps.roomService.listRooms(ownerId, propertyId, query);
+    const result = await deps.roomService.listRooms(ownerId, propertyId, {
+      ...query,
+      occupancyStatus: query.occupancyStatus ?? query.status,
+    });
 
     res.status(200).json({
       success: true,

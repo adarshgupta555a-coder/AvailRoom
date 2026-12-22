@@ -26,6 +26,7 @@ export const createRoomService = (deps: RoomServiceDeps): IRoomService => ({
     ownerId: string,
     query: {
       propertyId?: string | undefined;
+      categoryId?: string | undefined;
       recordState?: RecordState | undefined;
       occupancyStatus?: RoomOccupancyStatus | undefined;
       page?: number | undefined;
@@ -39,6 +40,7 @@ export const createRoomService = (deps: RoomServiceDeps): IRoomService => ({
     const result = await deps.roomRepo.listByOwner({
       ownerId,
       propertyId: query.propertyId,
+      categoryId: query.categoryId,
       recordState: query.recordState,
       occupancyStatus: query.occupancyStatus,
       skip: pagination.skip,
@@ -56,6 +58,7 @@ export const createRoomService = (deps: RoomServiceDeps): IRoomService => ({
     ownerId: string,
     propertyId: string,
     query: {
+      categoryId?: string | undefined;
       recordState?: RecordState | undefined;
       occupancyStatus?: RoomOccupancyStatus | undefined;
       page?: number | undefined;
@@ -66,6 +69,7 @@ export const createRoomService = (deps: RoomServiceDeps): IRoomService => ({
     const result = await deps.roomRepo.listByPropertyForOwner({
       propertyId,
       ownerId,
+      categoryId: query.categoryId,
       recordState: query.recordState,
       occupancyStatus: query.occupancyStatus,
       skip: pagination.skip,

@@ -29,13 +29,16 @@ Bottom Navigation (5 primary tabs) + More Drawer:
 
 ### B. Properties, Rooms & Plan Quotas (`owner_properties`)
 - **APIs:**
-  - `GET / POST /api/v1/properties`, `GET / PATCH /api/v1/properties/:id`, `POST /api/v1/properties/:id/archive`
+  - `GET / POST /api/v1/properties`, `GET / PATCH /api/v1/properties/:id`, `POST /api/v1/properties/:id/archive` *(supports `imageUrl`)*
   - `GET / POST /api/v1/properties/:propertyId/electricity-rates`
+  - `GET / POST /api/v1/room-categories`, `GET / PATCH /api/v1/room-categories/:id`, `POST /api/v1/room-categories/:id/archive`
+  - `GET /api/v1/rooms` *(supports `propertyId`, `categoryId`, `occupancyStatus` / `status`, `recordState` filters)*
   - `GET / POST /api/v1/properties/:propertyId/rooms`, `POST /api/v1/properties/:propertyId/rooms/bulk`
   - `GET / PATCH /api/v1/rooms/:id`, `POST /api/v1/rooms/:id/archive`
+  - `POST /api/v1/uploads` *(multipart `file` upload returning `url` for Property `imageUrl`, Room `image_of_room`, Expense `receiptImageUrl`, Tenant `aadhaar_image`)*
 - **Important UX & Validation Rules:**
   - **Subscription Quota Awareness:** Read `/api/v1/subscriptions/me` (`FREE` defaults: 1 property, 20 rooms). Show usage progress bar (`1/1 properties`, `14/20 rooms`). On `409` quota limit errors, show non-blocking upgrade prompt linking to Subscriptions tab.
-  - **Bulk Room Creator:** Input prefix/range or list of rooms (`number`, `floor`, `asked_rent`, `maxResidents`, `isAc`, `attachedBathroom`, `isFurnished`). Submit atomically via `/rooms/bulk`; partial failure rolls back all rooms on server—surface row conflict cleanly.
+  - **Room Categories & Bulk Room Creator:** Define reusable categories (e.g. `"Tin-Shed"`, `"Ceiling"`) with `defaultRent`, `defaultMaxRes`, and default amenities. On single or bulk room creation (`/rooms` or `/rooms/bulk`), pass `categoryId` to auto-fill `asked_rent`, `maxResidents`, and amenities when omitted (explicit values override). Updating a category's `defaultRent` with `applyToVacantRooms: true` updates only vacant rooms and never alters active `RentTerm`s. Submit bulk rooms atomically; partial failure rolls back all rooms on server.
   - **Archive Guard:** Archiving a property or room with active/future occupancy returns `409 Conflict`—show exact conflicting tenancy alert.
   - **Property-Level Electricity Rates:** Manage effective-dated `effectiveFrom`, `unitRate` (up to 4 decimals), `fixedCharge`. Note in UI: *"Electricity rates are configured at property level only (room overrides are not used)."*
 

@@ -10,10 +10,18 @@ export interface ActiveOccupancySummary {
   endsOn: Date | null;
 }
 
+export interface RoomCategorySummary {
+  id: string;
+  name: string;
+  defaultRent: string;
+}
+
 export interface RoomRecord {
   id: string;
   owner_id: string;
   property_id: string;
+  categoryId?: string | null | undefined;
+  category?: RoomCategorySummary | null | undefined;
   number: string;
   floor: string | null;
   maxResidents: number | null;
@@ -35,17 +43,19 @@ export interface RoomWithAvailability extends RoomRecord {
 
 export interface CreateRoomInput {
   number: string;
+  categoryId?: string | null | undefined;
   floor?: string | null | undefined;
   maxResidents?: number | null | undefined;
   asked_rent?: string | null | undefined;
   image_of_room?: string | null | undefined;
-  isAc: boolean;
-  attachedBathroom: boolean;
-  isFurnished: boolean;
+  isAc?: boolean | undefined;
+  attachedBathroom?: boolean | undefined;
+  isFurnished?: boolean | undefined;
 }
 
 export interface UpdateRoomInput {
   number?: string | undefined;
+  categoryId?: string | null | undefined;
   floor?: string | null | undefined;
   maxResidents?: number | null | undefined;
   asked_rent?: string | null | undefined;
@@ -59,6 +69,7 @@ export interface IRoomRepository {
   listByOwner?(filter: {
     ownerId: string;
     propertyId?: string | undefined;
+    categoryId?: string | undefined;
     recordState?: RecordState | undefined;
     occupancyStatus?: RoomOccupancyStatus | undefined;
     skip: number;
@@ -68,6 +79,7 @@ export interface IRoomRepository {
   listByPropertyForOwner(filter: {
     propertyId: string;
     ownerId: string;
+    categoryId?: string | undefined;
     recordState?: RecordState | undefined;
     occupancyStatus?: RoomOccupancyStatus | undefined;
     skip: number;
@@ -106,6 +118,7 @@ export interface IRoomService {
     ownerId: string,
     query: {
       propertyId?: string | undefined;
+      categoryId?: string | undefined;
       recordState?: RecordState | undefined;
       occupancyStatus?: RoomOccupancyStatus | undefined;
       page?: number | undefined;
@@ -116,6 +129,7 @@ export interface IRoomService {
     ownerId: string,
     propertyId: string,
     query: {
+      categoryId?: string | undefined;
       recordState?: RecordState | undefined;
       occupancyStatus?: RoomOccupancyStatus | undefined;
       page?: number | undefined;

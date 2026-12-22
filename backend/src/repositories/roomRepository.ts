@@ -19,6 +19,12 @@ const toRoomRecord = (row: {
   id: string;
   owner_id: string;
   property_id: string;
+  categoryId?: string | null | undefined;
+  category?: {
+    id: string;
+    name: string;
+    defaultRent: { toFixed(d?: number): string };
+  } | null;
   number: string;
   floor: string | null;
   maxResidents: number | null;
@@ -34,6 +40,18 @@ const toRoomRecord = (row: {
   id: row.id,
   owner_id: row.owner_id,
   property_id: row.property_id,
+  categoryId: row.categoryId ?? null,
+  ...(row.category !== undefined
+    ? {
+        category: row.category
+          ? {
+              id: row.category.id,
+              name: row.category.name,
+              defaultRent: row.category.defaultRent.toFixed(2),
+            }
+          : null,
+      }
+    : {}),
   number: row.number,
   floor: row.floor,
   maxResidents: row.maxResidents,
@@ -82,6 +100,7 @@ export const createRoomRepository = (
   async listByOwner(filter: {
     ownerId: string;
     propertyId?: string | undefined;
+    categoryId?: string | undefined;
     recordState?: RecordState | undefined;
     occupancyStatus?: RoomOccupancyStatus | undefined;
     skip: number;
@@ -92,6 +111,7 @@ export const createRoomRepository = (
     const where = {
       owner_id: filter.ownerId,
       ...(filter.propertyId ? { property_id: filter.propertyId } : {}),
+      ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
       ...(filter.recordState ? { recordState: filter.recordState } : {}),
       ...(filter.occupancyStatus === "OCCUPIED"
         ? { occupancies: { some: occupancyFilter } }
@@ -131,6 +151,7 @@ export const createRoomRepository = (
   async listByPropertyForOwner(filter: {
     propertyId: string;
     ownerId: string;
+    categoryId?: string | undefined;
     recordState?: RecordState | undefined;
     occupancyStatus?: RoomOccupancyStatus | undefined;
     skip: number;
@@ -147,6 +168,7 @@ export const createRoomRepository = (
     const where = {
       property_id: filter.propertyId,
       owner_id: filter.ownerId,
+      ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
       ...(filter.recordState ? { recordState: filter.recordState } : {}),
       ...(filter.occupancyStatus === "OCCUPIED"
         ? { occupancies: { some: occupancyFilter } }
@@ -262,20 +284,77 @@ export const createRoomRepository = (
         throw conflict(`Room number(s) already exist in property: ${dupList}`);
       }
 
+      const categoryIds = [
+        ...new Set(
+          inputs
+            .map((item) => item.categoryId)
+            .filter((id): id is string => Boolean(id))
+        ),
+      ];
+      const categoryMap = new Map<
+        string,
+        {
+          id: string;
+          name: string;
+          defaultRent: { toFixed(d?: number): string };
+          defaultMaxRes: number | null;
+          isAc: boolean;
+          attachedBathroom: boolean;
+          isFurnished: boolean;
+          recordState: RecordState;
+        }
+      >();
+      if (categoryIds.length > 0) {
+        const categories = await tx.roomCategory.findMany({
+          where: { id: { in: categoryIds }, ownerId },
+        });
+        for (const cat of categories) {
+          if (cat.recordState !== "ACTIVE") {
+            throw conflict("Cannot assign an archived room category");
+          }
+          categoryMap.set(cat.id, cat);
+        }
+        for (const reqCatId of categoryIds) {
+          if (!categoryMap.has(reqCatId)) {
+            throw notFound("Room category not found");
+          }
+        }
+      }
+
       const created: RoomRecord[] = [];
       for (const item of inputs) {
+        const cat = item.categoryId
+          ? categoryMap.get(item.categoryId)
+          : undefined;
+        const resolvedRent =
+          item.asked_rent !== undefined
+            ? item.asked_rent
+            : cat
+              ? cat.defaultRent.toFixed(2)
+              : null;
+        const resolvedMaxRes =
+          item.maxResidents !== undefined
+            ? item.maxResidents
+            : cat
+              ? cat.defaultMaxRes
+              : null;
+
         const row = await tx.room.create({
           data: {
             owner_id: ownerId,
             property_id: propertyId,
+            ...(item.categoryId !== undefined
+              ? { categoryId: item.categoryId }
+              : {}),
             number: item.number,
             floor: item.floor ?? null,
-            maxResidents: item.maxResidents ?? null,
-            asked_rent: item.asked_rent ?? null,
+            maxResidents: resolvedMaxRes,
+            asked_rent: resolvedRent,
             image_of_room: item.image_of_room ?? null,
-            isAc: item.isAc,
-            attachedBathroom: item.attachedBathroom,
-            isFurnished: item.isFurnished,
+            isAc: item.isAc ?? cat?.isAc ?? false,
+            attachedBathroom:
+              item.attachedBathroom ?? cat?.attachedBathroom ?? false,
+            isFurnished: item.isFurnished ?? cat?.isFurnished ?? false,
           },
         });
         created.push(toRoomRecord(row));
@@ -317,10 +396,26 @@ export const createRoomRepository = (
       }
     }
 
+    if (input.categoryId) {
+      const cat = await prisma.roomCategory.findFirst({
+        where: { id: input.categoryId, ownerId },
+        select: { id: true, recordState: true },
+      });
+      if (!cat) {
+        throw notFound("Room category not found");
+      }
+      if (cat.recordState !== "ACTIVE") {
+        throw conflict("Cannot assign an archived room category");
+      }
+    }
+
     const updated = await prisma.room.update({
       where: { id: existing.id },
       data: {
         ...(input.number !== undefined ? { number: input.number } : {}),
+        ...(input.categoryId !== undefined
+          ? { categoryId: input.categoryId }
+          : {}),
         ...(input.floor !== undefined ? { floor: input.floor } : {}),
         ...(input.maxResidents !== undefined
           ? { maxResidents: input.maxResidents }

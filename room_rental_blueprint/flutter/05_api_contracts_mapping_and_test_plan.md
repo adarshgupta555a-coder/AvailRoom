@@ -8,8 +8,10 @@ All paths below are verified against the implemented Express backend (`backend/s
 
 ### Public / Auth (`OWNER` & `TENANT` — reject `SUPER_ADMIN` client-side)
 - `GET /api/health`
-- `POST /api/v1/auth/register` *(Owner registration only)*
-- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/register` *(Owner registration only; returns `token` + `refreshToken`)*
+- `POST /api/v1/auth/login` *(supports email, 10-digit mobile, or `+91` mobile; returns `token` + `refreshToken`)*
+- `POST /api/v1/auth/refresh` *(body `{ refreshToken }` → returns new `token` + `refreshToken`)*
+- `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`, `POST /api/v1/auth/change-password`
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/auth/me`
 
@@ -33,14 +35,17 @@ All paths below are verified against the implemented Express backend (`backend/s
 - **Dashboard & Subscriptions:**
   - `GET /api/v1/dashboard/summary`
   - `GET /api/v1/subscriptions/plans`, `GET /api/v1/subscriptions/me`, `GET / POST /api/v1/subscriptions/payments`
-- **Properties & Rooms:**
+- **Properties, Room Categories, Rooms & Uploads:**
   - `GET / POST /api/v1/properties`, `GET / PATCH /api/v1/properties/:id`, `POST /api/v1/properties/:id/archive`
   - `GET / POST /api/v1/properties/:propertyId/electricity-rates`
-  - `GET / POST /api/v1/properties/:propertyId/rooms`, `POST /api/v1/properties/:propertyId/rooms/bulk`
+  - `GET / POST /api/v1/room-categories`, `GET / PATCH /api/v1/room-categories/:id`, `POST /api/v1/room-categories/:id/archive`
+  - `GET /api/v1/rooms` *(all owner rooms; filters: `propertyId`, `categoryId`, `occupancyStatus`, `status`, `recordState`)*
+  - `GET / POST /api/v1/properties/:propertyId/rooms`, `POST /api/v1/properties/:propertyId/rooms/bulk` *(supports `categoryId` auto-pricing)*
   - `GET / PATCH /api/v1/rooms/:id`, `POST /api/v1/rooms/:id/archive`
+  - `POST /api/v1/uploads` *(multipart `file`, max 5MB JPEG/PNG/WEBP/PDF → `{ url, filename, mimeType, size, storage }`)*
 - **Tenants, Tenancies, Members, Transfers & Checkout:**
-  - `GET / POST /api/v1/tenants`, `GET / PATCH /api/v1/tenants/:id`, `PUT /api/v1/tenants/:id/login`
-  - `GET / POST /api/v1/tenancies`, `GET /api/v1/tenancies/:id`
+  - `GET / POST /api/v1/tenants`, `GET / PATCH /api/v1/tenants/:id`, `PUT /api/v1/tenants/:id/login`, `POST /api/v1/tenants/:id/archive`
+  - `GET / POST /api/v1/tenancies` *(list includes `currentMonthlyRent` & `activeRentTerm`)*, `GET /api/v1/tenancies/:id`
   - `GET / POST /api/v1/tenancies/:id/members`, `PATCH /api/v1/tenancies/:id/members/:memberId`, `POST /api/v1/tenancies/:id/members/:memberId/leave`
   - `GET / POST /api/v1/tenancies/:id/rent-terms`
   - `POST /api/v1/tenancies/:id/transfer`, `POST /api/v1/tenancies/:id/checkout`

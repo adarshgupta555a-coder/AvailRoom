@@ -14,6 +14,11 @@ const roomBaseFields = {
     .trim()
     .min(1, "Room number is required")
     .max(40, "Room number must be at most 40 characters"),
+  categoryId: z
+    .string()
+    .uuid("Valid categoryId is required")
+    .nullable()
+    .optional(),
   floor: z.string().trim().max(40).nullable().optional(),
   maxResidents: z
     .number()
@@ -28,9 +33,9 @@ const roomBaseFields = {
 
 const roomInputSchema = z.object({
   ...roomBaseFields,
-  isAc: z.boolean().default(false),
-  attachedBathroom: z.boolean().default(false),
-  isFurnished: z.boolean().default(false),
+  isAc: z.boolean().optional(),
+  attachedBathroom: z.boolean().optional(),
+  isFurnished: z.boolean().optional(),
 });
 
 export const createRoomSchema = roomInputSchema;
@@ -38,6 +43,7 @@ export const createRoomSchema = roomInputSchema;
 export const updateRoomSchema = z
   .object({
     number: roomBaseFields.number,
+    categoryId: roomBaseFields.categoryId,
     floor: roomBaseFields.floor,
     maxResidents: roomBaseFields.maxResidents,
     asked_rent: roomBaseFields.asked_rent,
@@ -62,13 +68,18 @@ const rangeBulkSchema = z.object({
   prefix: z.string().trim().max(20).default(""),
   startNumber: z.number().int().min(0).max(100000),
   count: z.number().int().min(1).max(100),
+  categoryId: z
+    .string()
+    .uuid("Valid categoryId is required")
+    .nullable()
+    .optional(),
   floor: z.string().trim().max(40).nullable().optional(),
   maxResidents: z.number().int().positive().max(50).nullable().optional(),
   asked_rent: askedRentSchema.nullable().optional(),
   image_of_room: z.string().trim().max(500).nullable().optional(),
-  isAc: z.boolean().default(false),
-  attachedBathroom: z.boolean().default(false),
-  isFurnished: z.boolean().default(false),
+  isAc: z.boolean().optional(),
+  attachedBathroom: z.boolean().optional(),
+  isFurnished: z.boolean().optional(),
 });
 
 export const bulkCreateRoomsSchema = z
@@ -80,6 +91,7 @@ export const bulkCreateRoomsSchema = z
 
     const generated = Array.from({ length: payload.count }, (_, idx) => ({
       number: `${payload.prefix}${payload.startNumber + idx}`,
+      categoryId: payload.categoryId,
       floor: payload.floor,
       maxResidents: payload.maxResidents,
       asked_rent: payload.asked_rent,
@@ -111,6 +123,7 @@ export const propertyIdParamSchema = z.object({
 
 export const roomListQuerySchema = z.object({
   propertyId: z.string().uuid().optional(),
+  categoryId: z.string().uuid().optional(),
   recordState: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
   occupancyStatus: z.enum(["OCCUPIED", "VACANT"]).optional(),
   status: z.enum(["OCCUPIED", "VACANT"]).optional(),

@@ -18,6 +18,7 @@ import { createPaymentController } from "./controllers/paymentController.js";
 import { createPropertyController } from "./controllers/propertyController.js";
 import { createRbacAdminController } from "./controllers/rbacAdminController.js";
 import { createReportController } from "./controllers/reportController.js";
+import { createRoomCategoryController } from "./controllers/roomCategoryController.js";
 import { createRoomController } from "./controllers/roomController.js";
 import { createSubscriptionController } from "./controllers/subscriptionController.js";
 import { createTenancyController } from "./controllers/tenancyController.js";
@@ -85,6 +86,7 @@ import { createPropertyRepository } from "./repositories/propertyRepository.js";
 import { createRbacAdminRepository } from "./repositories/rbacAdminRepository.js";
 import { createRbacRepository } from "./repositories/rbacRepository.js";
 import { createFinancialReportRepository } from "./repositories/reportRepository.js";
+import { createRoomCategoryRepository } from "./repositories/roomCategoryRepository.js";
 import { createRoomRepository } from "./repositories/roomRepository.js";
 import { createSubscriptionRepository } from "./repositories/subscriptionRepository.js";
 import { createTenancyRepository } from "./repositories/tenancyRepository.js";
@@ -115,6 +117,7 @@ import { createPropertyService } from "./services/propertyService.js";
 import { createRbacAdminService } from "./services/rbacAdminService.js";
 import { createRbacService } from "./services/rbacService.js";
 import { createFinancialReportService } from "./services/reportService.js";
+import { createRoomCategoryService } from "./services/roomCategoryService.js";
 import { createRoomService } from "./services/roomService.js";
 import { createSubscriptionService } from "./services/subscriptionService.js";
 import { createTenancyService } from "./services/tenancyService.js";
@@ -203,6 +206,7 @@ export const createContainer = (
   const subscriptionRepo = createSubscriptionRepository(prisma);
   const adminRepo = createAdminRepository(prisma);
   const propertyRepo = createPropertyRepository(prisma);
+  const roomCategoryRepo = createRoomCategoryRepository(prisma);
   const roomRepo = createRoomRepository(prisma);
   const tenantRepo = createTenantRepository(prisma);
   const tenancyRepo = createTenancyRepository(prisma);
@@ -291,6 +295,10 @@ export const createContainer = (
   });
   const propertyService = createPropertyService({
     propertyRepo,
+    auditService,
+  });
+  const roomCategoryService = createRoomCategoryService({
+    roomCategoryRepo,
     auditService,
   });
   const roomService = createRoomService({
@@ -410,6 +418,9 @@ export const createContainer = (
   const propertyController = createPropertyController({
     propertyService,
   });
+  const roomCategoryController = createRoomCategoryController({
+    roomCategoryService,
+  });
   const roomController = createRoomController({
     roomService,
   });
@@ -487,6 +498,7 @@ export const createContainer = (
     notificationController,
     jobController,
     uploadController,
+    roomCategoryController,
     authenticate,
     requirePermission,
     requireAnyPermission,

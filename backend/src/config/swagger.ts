@@ -65,6 +65,11 @@ import {
   financialReportQuerySchema,
 } from "../validators/reportValidator.js";
 import {
+  createRoomCategorySchema,
+  roomCategoryListQuerySchema,
+  updateRoomCategorySchema,
+} from "../validators/roomCategoryValidator.js";
+import {
   bulkCreateRoomsSchema,
   createRoomSchema,
   roomListQuerySchema,
@@ -299,6 +304,8 @@ export const createSwaggerSpec = (
     CreateRoomRequest: zodToOpenApiSchema(createRoomSchema),
     UpdateRoomRequest: zodToOpenApiSchema(updateRoomSchema),
     BulkCreateRoomsRequest: zodToOpenApiSchema(bulkCreateRoomsSchema),
+    CreateRoomCategoryRequest: zodToOpenApiSchema(createRoomCategorySchema),
+    UpdateRoomCategoryRequest: zodToOpenApiSchema(updateRoomCategorySchema),
     CreateTenantRequest: zodToOpenApiSchema(createTenantSchema),
     UpdateTenantRequest: zodToOpenApiSchema(updateTenantSchema),
     UpdateTenantLoginRequest: zodToOpenApiSchema(updateTenantLoginSchema),
@@ -1017,6 +1024,37 @@ export const createSwaggerSpec = (
         responseStatus: "201",
         responseSchema: listEnvelope("Room", false),
       }),
+    },
+    "/api/v1/room-categories": {
+      get: op("Room Categories", "List owner room categories", {
+        parameters: zodToQueryParams(roomCategoryListQuerySchema),
+      }),
+      post: op("Room Categories", "Create room category with default rent", {
+        requestBodyRef: "CreateRoomCategoryRequest",
+        responseStatus: "201",
+      }),
+    },
+    "/api/v1/room-categories/{id}": {
+      get: op("Room Categories", "Get room category detail", {
+        parameters: [uuidParam("id", "Room category ID")],
+      }),
+      patch: op(
+        "Room Categories",
+        "Update room category and optionally sync vacant rooms' asked_rent",
+        {
+          parameters: [uuidParam("id", "Room category ID")],
+          requestBodyRef: "UpdateRoomCategoryRequest",
+        }
+      ),
+    },
+    "/api/v1/room-categories/{id}/archive": {
+      post: op(
+        "Room Categories",
+        "Archive room category (blocks if active rooms assigned)",
+        {
+          parameters: [uuidParam("id", "Room category ID")],
+        }
+      ),
     },
     "/api/v1/rooms": {
       get: op("Rooms", "List all owner rooms across properties", {

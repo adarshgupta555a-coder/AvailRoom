@@ -13,6 +13,7 @@ import type { PaymentController } from "../controllers/paymentController.js";
 import type { PropertyController } from "../controllers/propertyController.js";
 import type { RbacAdminController } from "../controllers/rbacAdminController.js";
 import type { ReportController } from "../controllers/reportController.js";
+import type { RoomCategoryController } from "../controllers/roomCategoryController.js";
 import type { RoomController } from "../controllers/roomController.js";
 import type { SubscriptionController } from "../controllers/subscriptionController.js";
 import type { TenancyController } from "../controllers/tenancyController.js";
@@ -36,6 +37,7 @@ import { createPaymentRouter } from "./paymentRoutes.js";
 import { createPropertyRouter } from "./propertyRoutes.js";
 import { createRbacAdminRouter } from "./rbacRoutes.js";
 import { createReportRouter } from "./reportRoutes.js";
+import { createRoomCategoryRouter } from "./roomCategoryRoutes.js";
 import { createRoomRouter } from "./roomRoutes.js";
 import { createSubscriptionRouter } from "./subscriptionRoutes.js";
 import { createTenancyRouter } from "./tenancyRoutes.js";
@@ -71,6 +73,7 @@ export interface AppRoutesDeps {
   notificationController: NotificationController;
   jobController: JobController;
   uploadController?: UploadController | undefined;
+  roomCategoryController?: RoomCategoryController | undefined;
   authenticate: RequestHandler;
   requirePermission: (code: string) => RequestHandler;
   requireAnyPermission: (codes: readonly string[]) => RequestHandler;
@@ -268,6 +271,18 @@ export const createAppRoutes = (deps: AppRoutesDeps): RouteMount[] => [
           router: createUploadRouter({
             uploadController: deps.uploadController,
             authenticate: deps.authenticate,
+          }),
+        },
+      ]
+    : []),
+  ...(deps.roomCategoryController
+    ? [
+        {
+          path: "/api/v1/room-categories",
+          router: createRoomCategoryRouter({
+            roomCategoryController: deps.roomCategoryController,
+            authenticate: deps.authenticate,
+            requirePermission: deps.requirePermission,
           }),
         },
       ]
