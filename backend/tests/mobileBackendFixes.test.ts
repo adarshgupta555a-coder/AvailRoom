@@ -14,7 +14,11 @@ import {
   normalizeMobile,
 } from "../src/utils/mobile.js";
 import { createPasswordHasher } from "../src/utils/password.js";
-import { updateMemberSchema } from "../src/validators/tenancyValidator.js";
+import {
+  addMemberSchema,
+  initialMemberSchema,
+  updateMemberSchema,
+} from "../src/validators/tenancyValidator.js";
 import { createTenantSchema } from "../src/validators/tenantValidator.js";
 import { createRefreshSessionMock } from "./helpers/refreshSessionMock.js";
 
@@ -600,6 +604,36 @@ describe("mobile normalization", () => {
         .send({ mobile_no, password: PASSWORD });
       expect(res.status).toBe(200);
     }
+  });
+});
+
+describe("roommate Aadhaar", () => {
+  const member = {
+    name: "Rohan",
+    mobile: "9876543210",
+    joinedOn: "2026-04-01",
+  };
+
+  it.each([
+    ["initial", initialMemberSchema],
+    ["added", addMemberSchema],
+  ])("is optional for %s members but validated when given", (_name, schema) => {
+    expect(schema.parse(member).aadhaar_number).toBeUndefined();
+    for (const empty of [null, "", "  "]) {
+      expect(
+        schema.parse({ ...member, aadhaar_number: empty }).aadhaar_number
+      ).toBeNull();
+    }
+    expect(
+      schema.parse({ ...member, aadhaar_number: "1111-2222-3333" })
+        .aadhaar_number
+    ).toBe("1111-2222-3333");
+    expect(
+      schema.safeParse({ ...member, aadhaar_number: "1234" }).success
+    ).toBe(false);
+    expect(schema.safeParse({ ...member, mobile: undefined }).success).toBe(
+      false
+    );
   });
 });
 

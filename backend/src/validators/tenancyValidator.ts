@@ -22,9 +22,12 @@ const memberAadhaarSchema = z
   .string()
   .trim()
   .regex(
-    /^\d{4}[-\s]?\d{4}[-\s]?\d{4}$/,
-    "Valid 12-digit roommate Aadhaar number is required"
-  );
+    /^(?:\d{4}[-\s]?\d{4}[-\s]?\d{4})?$/,
+    "Roommate Aadhaar number must have 12 digits"
+  )
+  .transform((value) => value || null)
+  .nullable()
+  .optional();
 
 export const initialMemberSchema = z
   .object({

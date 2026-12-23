@@ -275,8 +275,8 @@ describe("Bulk Tenant Import, Sample Download & Existing Tenant Switch", () => {
     expect(createdRentTerms[0]?.monthlyRent).toBe("6000.00");
     expect(createdMeterReadings[0]?.reading).toBe("500.000");
 
-    // Roommate without required mobile & aadhaar_number is rejected with 400
-    const missingMemberAadhaarRes = await request(app)
+    // Roommate without the required mobile is rejected with 400
+    const missingMemberMobileRes = await request(app)
       .post("/api/v1/tenants")
       .set("Authorization", `Bearer ${token}`)
       .send({
@@ -287,6 +287,6 @@ describe("Bulk Tenant Import, Sample Download & Existing Tenant Switch", () => {
         startsOn: "2026-02-01",
         members: [{ name: "Roommate Only Name" }],
       });
-    expect(missingMemberAadhaarRes.status).toBe(400);
+    expect(missingMemberMobileRes.status).toBe(400);
   });
 });

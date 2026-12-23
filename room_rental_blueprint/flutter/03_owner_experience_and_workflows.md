@@ -59,7 +59,7 @@ Bottom Navigation (5 primary tabs) + More Drawer:
   - Live client validation: `1 (primary) + active members <= room.maxResidents` (when `maxResidents != null`).
   - Supports `[startsOn, endsOn)` exclusive end date.
 - **Members Management (`/:id/members`):**
-  - Add (`POST`), Edit (`PATCH`), Mark Left (`POST /:memberId/leave` with `leftOn` date). **Required for every roommate/member:** `name`, `mobile` (valid phone), and `aadhaar_number` (12-digit Aadhaar). Show banner: *"Member departure preserves tenancy and history."*
+  - Add (`POST`), Edit (`PATCH`), Mark Left (`POST /:memberId/leave` with `leftOn` date). **Required for every roommate/member:** `name` and `mobile` (valid phone). `aadhaar_number` is optional (12 digits when given). Show banner: *"Member departure preserves tenancy and history."*
 - **Rent Revisions (`POST /:id/rent-terms`):**
   - Specify `effectiveFrom`, `monthlyRent`, optional `reason`. Non-overlapping periods enforced; previous `ISSUED` invoices remain untouched.
 - **Room Transfer (`POST /:id/transfer`):**

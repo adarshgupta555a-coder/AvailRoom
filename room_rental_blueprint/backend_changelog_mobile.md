@@ -16,6 +16,7 @@ Paths and the `{ success, data, meta }` response format are unchanged. New field
 - **Refresh limit:** 300 requests per 15 minutes per IP, separate from the login limit.
 - **Body size:** JSON up to 1 MB. Larger bodies return 413 with code `PAYLOAD_TOO_LARGE`.
 - **Mobile numbers** are saved as `+919876543210`. Spaces, dashes and a leading 0 are accepted, and +91 is added when there is no country code. Existing numbers are not rewritten, but login and duplicate checks match every format.
+- **Roommate Aadhaar is optional.** Leave out `aadhaar_number` or send `null` or an empty string. If given, it must have 12 digits. Name and mobile are still required.
 - **Overdue reminders:** a tenant who has not chosen `overdueReminderDays` gets the owner's setting, or 3 if the owner has none.
 - **Admin subscription payments:** each item now has `owner: { id, name, email, mobile_no }` and `plan: { id, name, price }`.
 
@@ -28,7 +29,6 @@ Paths and the `{ success, data, meta }` response format are unchanged. New field
 
 ## Not changed
 
-- Aadhaar is still required for roommates (product decision pending).
 - There is no owner approve/suspend API (need not confirmed).
 - Meter readings and rates are not in the tenant's bill detail (marked optional in the request).
 
