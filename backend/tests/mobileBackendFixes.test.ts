@@ -57,6 +57,7 @@ const setup = (
     email: `${role.toLowerCase()}@example.com`,
     mobile_no,
     password: passwordHash,
+    suspendedAt: null as Date | null,
     role,
     createdAt: new Date(),
     primaryTenantProfile:
@@ -145,13 +146,40 @@ const setup = (
           users.find((u) => u.id === where.id) ?? null
       ),
       findFirst: vi.fn(
-        async ({ where }: { where: { email?: string; mobile_no?: string } }) =>
+        async ({
+          where,
+        }: {
+          where: {
+            id?: string;
+            role?: string;
+            email?: string;
+            mobile_no?: string;
+          };
+        }) =>
           users.find((u) =>
-            where.email
-              ? u.email === where.email
-              : u.mobile_no === where.mobile_no
+            where.id
+              ? u.id === where.id && (!where.role || u.role === where.role)
+              : where.email
+                ? u.email === where.email
+                : u.mobile_no === where.mobile_no
           ) ?? null
       ),
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { id: string; role: string; suspendedAt: unknown };
+        data: { suspendedAt: Date | null };
+      }) => {
+        const found = users.find(
+          (u) =>
+            u.id === where.id &&
+            u.role === where.role &&
+            (u.suspendedAt === null) === (where.suspendedAt === null)
+        );
+        if (found) found.suspendedAt = data.suspendedAt;
+        return { count: found ? 1 : 0 };
+      },
       findMany: vi.fn(async ({ where }: { where: { OR: Json[] } }) =>
         users.filter((u) =>
           where.OR.some((c) =>
@@ -685,6 +713,91 @@ describe("owner-controlled tenant settings", () => {
     await put(bearer(OWNER, "OWNER"), { overdueReminderDays: 7 });
     expect(days(await put(tenant, { pushEnabled: false }))).toBe(7);
     expect(days(await put(tenant, { overdueReminderDays: 2 }))).toBe(2);
+  });
+});
+
+describe("owner suspension", () => {
+  it("blocks the owner at once, keeps tenants working, and can be undone", async () => {
+    const { app, auditLogs, bearer, login, refresh } = setup();
+    const { token, refreshToken } = await login();
+    const setStatus = (body: Json) =>
+      request(app)
+        .patch(`/api/v1/admin/owners/${OWNER}/status`)
+        .set("Authorization", bearer(ADMIN, "SUPER_ADMIN"))
+        .send(body);
+    const list = () =>
+      request(app)
+        .get("/api/v1/properties")
+        .set("Authorization", `Bearer ${token}`);
+    const loginAgain = (password = PASSWORD) =>
+      request(app)
+        .post("/api/v1/auth/login")
+        .send({ identifier: "owner@example.com", password });
+    const statusLogs = () =>
+      auditLogs.filter((log) => log.entityType === "OWNER_ACCOUNT_STATUS");
+    expect((await list()).status).toBe(200);
+
+    const suspended = await setStatus({
+      status: "SUSPENDED",
+      reason: "Unpaid plan",
+    });
+    expect(suspended.status).toBe(200);
+    expect(suspended.body.data.owner).toMatchObject({
+      id: OWNER,
+      status: "SUSPENDED",
+      suspendedAt: expect.any(String),
+    });
+    await setStatus({ status: "SUSPENDED", reason: "Sent twice" });
+    expect(statusLogs()).toHaveLength(1);
+    expect(statusLogs()[0]).toMatchObject({
+      actorId: ADMIN,
+      reason: "Unpaid plan",
+    });
+
+    for (const res of [
+      await list(),
+      await loginAgain(),
+      await refresh(refreshToken),
+    ]) {
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("ACCOUNT_SUSPENDED");
+    }
+    // A wrong password must not reveal that the account is suspended.
+    expect((await loginAgain("WrongPassword@1")).status).toBe(401);
+    const tenant = await request(app)
+      .get("/api/v1/tenant/me/tenancy")
+      .set("Authorization", bearer(TENANT_USER, "TENANT"));
+    expect(tenant.status).toBe(200);
+
+    const restored = await setStatus({ status: "ACTIVE" });
+    expect(restored.body.data.owner).toEqual({
+      id: OWNER,
+      status: "ACTIVE",
+      suspendedAt: null,
+    });
+    expect((await loginAgain()).status).toBe(200);
+    // Sessions from before the suspension stay ended.
+    expect((await refresh(refreshToken)).status).toBe(401);
+  });
+
+  it("needs a reason, an existing owner, and a Super Admin", async () => {
+    const { app, bearer } = setup();
+    const patch = (ownerId: string, auth: string, body: Json) =>
+      request(app)
+        .patch(`/api/v1/admin/owners/${ownerId}/status`)
+        .set("Authorization", auth)
+        .send(body);
+    const admin = bearer(ADMIN, "SUPER_ADMIN");
+    const suspend = { status: "SUSPENDED", reason: "Test reason" };
+    expect((await patch(OWNER, admin, { status: "SUSPENDED" })).status).toBe(
+      400
+    );
+    expect((await patch(id(99), admin, suspend)).status).toBe(404);
+    // Tenants and admins cannot be suspended through this endpoint.
+    expect((await patch(ADMIN, admin, suspend)).status).toBe(404);
+    expect((await patch(OWNER, bearer(OWNER, "OWNER"), suspend)).status).toBe(
+      403
+    );
   });
 });
 

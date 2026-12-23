@@ -18,6 +18,11 @@ export const createAdminRouter = (deps: AdminRouterDeps): Router => {
 
   router.get("/owners", deps.adminController.listOwners);
   router.get("/owners/:id", deps.adminController.getOwnerDetail);
+  router.patch(
+    "/owners/:id/status",
+    deps.requirePermission("subscription.verify"),
+    deps.adminController.updateOwnerStatus
+  );
   router.post(
     "/owners/:id/subscriptions",
     deps.requirePermission("subscription.verify"),

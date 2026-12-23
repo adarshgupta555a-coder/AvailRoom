@@ -99,6 +99,7 @@ const createModule2MockPrisma = () => {
       ),
     },
     user: {
+      findUnique: async () => ({ suspendedAt: null }),
       findMany: vi.fn(async () =>
         owners.map((o) => ({
           ...o,

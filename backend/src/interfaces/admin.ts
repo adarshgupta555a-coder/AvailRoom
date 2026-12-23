@@ -6,11 +6,26 @@ import type {
   SubscriptionRecord,
 } from "./subscription.js";
 
+export type OwnerAccountStatus = "ACTIVE" | "SUSPENDED";
+
+export interface OwnerStatusRecord {
+  id: string;
+  status: OwnerAccountStatus;
+  suspendedAt: Date | null;
+}
+
+export interface UpdateOwnerStatusInput {
+  status: OwnerAccountStatus;
+  reason?: string | undefined;
+}
+
 export interface AdminOwnerSummary {
   id: string;
   name: string;
   email: string | null;
   mobile_no: string;
+  status: OwnerAccountStatus;
+  suspendedAt: Date | null;
   createdAt: Date;
   propertyCount: number;
   roomCount: number;
@@ -64,6 +79,8 @@ export interface AdminOwnerDetail {
   name: string;
   email: string | null;
   mobile_no: string;
+  status: OwnerAccountStatus;
+  suspendedAt: Date | null;
   createdAt: Date;
   propertyCount: number;
   roomCount: number;
@@ -93,6 +110,11 @@ export interface IAdminRepository {
     take: number
   ): Promise<{ items: AdminOwnerSummary[]; total: number }>;
   findOwnerById(ownerId: string): Promise<AdminOwnerDetail | null>;
+  /** Returns null when the owner does not exist. */
+  setOwnerStatus(
+    ownerId: string,
+    status: OwnerAccountStatus
+  ): Promise<{ owner: OwnerStatusRecord; changed: boolean } | null>;
   ownerExists(ownerId: string): Promise<boolean>;
 }
 
@@ -101,6 +123,11 @@ export interface IAdminService {
     query: Record<string, unknown>
   ): Promise<{ items: AdminOwnerSummary[]; meta: PaginationMeta }>;
   getOwnerDetail(ownerId: string): Promise<AdminOwnerDetail>;
+  updateOwnerStatus(
+    actorId: string,
+    ownerId: string,
+    input: UpdateOwnerStatusInput
+  ): Promise<OwnerStatusRecord>;
   listSubscriptionPayments(query: {
     status?: SubscriptionPaymentStatus | undefined;
     page?: number | undefined;

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   adminPaymentListQuerySchema,
   assignOwnerSubscriptionSchema,
+  updateOwnerStatusSchema,
   verifySubscriptionPaymentSchema,
 } from "../validators/adminValidator.js";
 import { auditLogQuerySchema } from "../validators/auditValidator.js";
@@ -332,6 +333,7 @@ export const createSwaggerSpec = (
     VerifySubscriptionPaymentRequest: zodToOpenApiSchema(
       verifySubscriptionPaymentSchema
     ),
+    UpdateOwnerStatusRequest: zodToOpenApiSchema(updateOwnerStatusSchema),
     AssignOwnerSubscriptionRequest: zodToOpenApiSchema(
       assignOwnerSubscriptionSchema
     ),
@@ -448,9 +450,19 @@ export const createSwaggerSpec = (
         showDueDates: { type: "boolean" },
       },
     },
+    OwnerStatus: {
+      type: "object",
+      properties: {
+        id: { type: "string", format: "uuid" },
+        status: { type: "string", enum: ["ACTIVE", "SUSPENDED"] },
+        suspendedAt: { type: "string", format: "date-time", nullable: true },
+      },
+    },
     OwnerSummary: {
       type: "object",
       properties: {
+        status: { type: "string", enum: ["ACTIVE", "SUSPENDED"] },
+        suspendedAt: { type: "string", format: "date-time", nullable: true },
         id: { type: "string", format: "uuid" },
         name: { type: "string" },
         email: { type: "string", nullable: true },
@@ -467,6 +479,8 @@ export const createSwaggerSpec = (
     OwnerDetail: {
       type: "object",
       properties: {
+        status: { type: "string", enum: ["ACTIVE", "SUSPENDED"] },
+        suspendedAt: { type: "string", format: "date-time", nullable: true },
         id: { type: "string", format: "uuid" },
         name: { type: "string" },
         email: { type: "string", nullable: true },
@@ -1251,6 +1265,15 @@ export const createSwaggerSpec = (
       get: op("Admin", "Get owner detail (SUPER_ADMIN)", {
         parameters: [uuidParam("id", "Owner user ID")],
         responseSchema: wrappedObjectEnvelope("owner", "OwnerDetail"),
+      }),
+    },
+    "/api/v1/admin/owners/{id}/status": {
+      patch: op("Admin", "Suspend or reactivate an owner (SUPER_ADMIN)", {
+        parameters: [uuidParam("id", "Owner user ID")],
+        requestBodyRef: "UpdateOwnerStatusRequest",
+        description:
+          "Suspending needs a reason, blocks the owner immediately and keeps all data. Tenant logins are not affected.",
+        responseSchema: wrappedObjectEnvelope("owner", "OwnerStatus"),
       }),
     },
     "/api/v1/admin/owners/{id}/subscriptions": {

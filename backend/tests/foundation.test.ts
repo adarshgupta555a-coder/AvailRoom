@@ -140,6 +140,7 @@ describe("Audit, RBAC, and Container wiring", () => {
 
     const fakePrisma = {
       auditLog: { create: auditCreate },
+      user: { findUnique: async () => ({ suspendedAt: null }) },
       userRoleAssignment: { findMany: findAssignments },
     } as unknown as PrismaClient;
 
@@ -174,6 +175,7 @@ describe("Audit, RBAC, and Container wiring", () => {
 
     const fakePrisma = {
       auditLog: { create: vi.fn() },
+      user: { findUnique: async () => ({ suspendedAt: null }) },
       userRoleAssignment: { findMany: findAssignments },
     } as unknown as PrismaClient;
 

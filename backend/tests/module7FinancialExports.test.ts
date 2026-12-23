@@ -703,6 +703,7 @@ const createModule7TestEnv = (
         }
       ),
     },
+    user: { findUnique: async () => ({ suspendedAt: null }) },
     userRoleAssignment: {
       findMany: vi.fn(({ where }: { where: { userId: string } }) => {
         const perms = where.userId === OWNER_A ? ownerAPermissions : [];

@@ -7,6 +7,8 @@ import type {
   AssignSubscriptionInput,
   IAdminRepository,
   IAdminService,
+  OwnerStatusRecord,
+  UpdateOwnerStatusInput,
   VerifyPaymentInput,
 } from "../interfaces/admin.js";
 import type { IAuditService } from "../interfaces/audit.js";
@@ -68,6 +70,30 @@ export const createAdminService = (deps: AdminServiceDeps): IAdminService => ({
       throw notFound("Owner not found");
     }
     return owner;
+  },
+
+  async updateOwnerStatus(
+    actorId: string,
+    ownerId: string,
+    input: UpdateOwnerStatusInput
+  ): Promise<OwnerStatusRecord> {
+    const result = await deps.adminRepo.setOwnerStatus(ownerId, input.status);
+    if (!result) {
+      throw notFound("Owner not found");
+    }
+
+    if (result.changed) {
+      await deps.auditService.record({
+        actorId,
+        action: "UPDATE",
+        entityType: "OWNER_ACCOUNT_STATUS",
+        entityId: ownerId,
+        newValues: { status: result.owner.status },
+        reason: input.reason ?? null,
+      });
+    }
+
+    return result.owner;
   },
 
   async listSubscriptionPayments(query) {

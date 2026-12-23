@@ -545,6 +545,7 @@ const createModule3MockPrisma = (options?: {
         }
       ),
     },
+    user: { findUnique: async () => ({ suspendedAt: null }) },
     userRoleAssignment: {
       findMany: vi.fn(async ({ where }: { where: { userId: string } }) => {
         if (where.userId === OWNER_A || where.userId === OWNER_B) {

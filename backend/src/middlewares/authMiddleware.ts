@@ -125,13 +125,15 @@ const extractToken = (req: Parameters<RequestHandler>[0]): string | null => {
 };
 
 export type TenantAccessChecker = (userId: string) => Promise<boolean>;
+export type OwnerSuspensionChecker = (userId: string) => Promise<boolean>;
 
 /**
- * Auth middleware factory (inject any TokenVerifier and optional TenantAccessChecker for DIP & immediate revocation).
+ * Auth middleware factory (inject any TokenVerifier and optional account checkers for DIP & immediate revocation).
  */
 export const createAuthMiddleware = (
   verifyToken: TokenVerifier,
-  checkTenantAccess?: TenantAccessChecker
+  checkTenantAccess?: TenantAccessChecker,
+  isOwnerSuspended?: OwnerSuspensionChecker
 ): RequestHandler =>
   asyncHandler(async (req, _res, next) => {
     const token = extractToken(req);
@@ -146,6 +148,14 @@ export const createAuthMiddleware = (
       if (!portalActive) {
         throw forbidden("Tenant portal access is disabled");
       }
+    }
+
+    if (
+      user.role === "OWNER" &&
+      isOwnerSuspended &&
+      (await isOwnerSuspended(user.id))
+    ) {
+      throw forbidden("Owner account is suspended", "ACCOUNT_SUSPENDED");
     }
 
     req.user = user;

@@ -170,6 +170,8 @@ model User {
   dateOfBirth DateTime? @db.Date
   birthYear   Int?
   gender      String?
+  // Owner accounts only: set while suspended by a Platform Admin.
+  suspendedAt DateTime? @db.Timestamptz(3)
 
   userRoleAssignments  UserRoleAssignment[]
   ownedProperties      Property[]                @relation("PropertyOwner")

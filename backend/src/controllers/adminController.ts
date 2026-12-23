@@ -5,6 +5,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   adminPaymentListQuerySchema,
   assignOwnerSubscriptionSchema,
+  updateOwnerStatusSchema,
   verifySubscriptionPaymentSchema,
 } from "../validators/adminValidator.js";
 import { uuidParamSchema } from "../validators/subscriptionValidator.js";
@@ -16,6 +17,7 @@ export interface AdminControllerDeps {
 export interface AdminController {
   listOwners: RequestHandler;
   getOwnerDetail: RequestHandler;
+  updateOwnerStatus: RequestHandler;
   listSubscriptionPayments: RequestHandler;
   verifySubscriptionPayment: RequestHandler;
   assignOwnerSubscription: RequestHandler;
@@ -41,6 +43,21 @@ export const createAdminController = (
   getOwnerDetail: asyncHandler(async (req, res) => {
     const { id } = uuidParamSchema.parse(req.params);
     const owner = await deps.adminService.getOwnerDetail(id);
+    res.status(200).json({
+      success: true,
+      data: { owner },
+    });
+  }),
+
+  updateOwnerStatus: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const { id } = uuidParamSchema.parse(req.params);
+    const body = updateOwnerStatusSchema.parse(req.body);
+    const owner = await deps.adminService.updateOwnerStatus(
+      req.user.id,
+      id,
+      body
+    );
     res.status(200).json({
       success: true,
       data: { owner },

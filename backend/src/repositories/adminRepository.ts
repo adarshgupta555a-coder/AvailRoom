@@ -3,11 +3,18 @@ import type {
   AdminOwnerDetail,
   AdminOwnerSummary,
   IAdminRepository,
+  OwnerAccountStatus,
 } from "../interfaces/admin.js";
 import {
   toSubscriptionPaymentRecord,
   toSubscriptionRecord,
 } from "./subscriptionRepository.js";
+import { revokeAllRefreshSessions } from "./userRepository.js";
+
+const toOwnerStatus = (suspendedAt: Date | null | undefined) => ({
+  status: (suspendedAt ? "SUSPENDED" : "ACTIVE") as OwnerAccountStatus,
+  suspendedAt: suspendedAt ?? null,
+});
 
 const planSummarySelect = {
   code: true,
@@ -35,6 +42,7 @@ export const createAdminRepository = (
           name: true,
           email: true,
           mobile_no: true,
+          suspendedAt: true,
           createdAt: true,
           _count: {
             select: {
@@ -62,6 +70,7 @@ export const createAdminRepository = (
         name: owner.name,
         email: owner.email,
         mobile_no: owner.mobile_no,
+        ...toOwnerStatus(owner.suspendedAt),
         createdAt: owner.createdAt,
         propertyCount: owner._count.ownedProperties,
         roomCount: owner._count.ownedRooms,
@@ -81,6 +90,7 @@ export const createAdminRepository = (
         name: true,
         email: true,
         mobile_no: true,
+        suspendedAt: true,
         createdAt: true,
         _count: {
           select: {
@@ -176,6 +186,7 @@ export const createAdminRepository = (
       name: owner.name,
       email: owner.email,
       mobile_no: owner.mobile_no,
+      ...toOwnerStatus(owner.suspendedAt),
       createdAt: owner.createdAt,
       propertyCount: owner._count.ownedProperties,
       roomCount: owner._count.ownedRooms,
@@ -231,6 +242,40 @@ export const createAdminRepository = (
         };
       }),
     };
+  },
+
+  setOwnerStatus(ownerId, status) {
+    return prisma.$transaction(async (tx) => {
+      const suspend = status === "SUSPENDED";
+      const suspendedAt = suspend ? new Date() : null;
+      // Conditional update: concurrent identical requests change it only once.
+      const { count } = await tx.user.updateMany({
+        where: {
+          id: ownerId,
+          role: "OWNER",
+          suspendedAt: suspend ? null : { not: null },
+        },
+        data: { suspendedAt },
+      });
+      if (count === 1) {
+        if (suspend) await revokeAllRefreshSessions(tx, ownerId);
+        return {
+          owner: { id: ownerId, ...toOwnerStatus(suspendedAt) },
+          changed: true,
+        };
+      }
+
+      const owner = await tx.user.findFirst({
+        where: { id: ownerId, role: "OWNER" },
+        select: { suspendedAt: true },
+      });
+      return owner
+        ? {
+            owner: { id: ownerId, ...toOwnerStatus(owner.suspendedAt) },
+            changed: false,
+          }
+        : null;
+    });
   },
 
   async ownerExists(ownerId: string): Promise<boolean> {

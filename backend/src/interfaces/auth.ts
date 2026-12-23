@@ -18,6 +18,7 @@ export interface TenantPortalLink {
 
 export interface UserWithAuthRecord extends PublicUser {
   password: string;
+  suspendedAt?: Date | null | undefined;
   primaryTenantProfile: TenantPortalLink | null;
 }
 
@@ -56,6 +57,7 @@ export interface IUserRepository {
   findById(id: string): Promise<PublicUser | null>;
   findAuthByIdentifier(identifier: string): Promise<UserWithAuthRecord | null>;
   findAuthById?(id: string): Promise<UserWithAuthRecord | null>;
+  isSuspended(id: string): Promise<boolean>;
   existsByEmailOrMobile(
     email: string | undefined,
     mobile_no: string

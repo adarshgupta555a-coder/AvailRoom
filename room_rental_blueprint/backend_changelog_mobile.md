@@ -26,10 +26,12 @@ Paths and the `{ success, data, meta }` response format are unchanged. New field
 - `GET /api/v1/tenant/me/payments/:id/pdf`: the tenant's own payment receipt. Reversed payments return 404.
 - `GET /api/v1/tenant/me/tenancy` also returns `dueDay` and `visibility: { showOutstanding, showDeposit, showDueDates }`.
 - `PATCH /api/v1/tenancies/:id/portal-visibility` (owner): send any of those three switches. All default to `true`. The app must hide the data; the API still returns it.
+- `PATCH /api/v1/admin/owners/:id/status` (Super Admin): `{ "status": "SUSPENDED", "reason": "..." }` or `{ "status": "ACTIVE" }`. Returns `owner: { id, status, suspendedAt }`. The admin owner list and detail also return `status` and `suspendedAt`.
+- A suspended owner gets 403 with code `ACCOUNT_SUSPENDED` on login, refresh and every owner request. Show a "contact support" message and log out. Their data is kept and their tenants can still log in.
 
 ## Not changed
 
-- There is no owner approve/suspend API (need not confirmed).
+- New owners can still log in straight after registering; there is no approval step before first login.
 - Meter readings and rates are not in the tenant's bill detail (marked optional in the request).
 
 Swagger at `/api/docs` now matches the routes.

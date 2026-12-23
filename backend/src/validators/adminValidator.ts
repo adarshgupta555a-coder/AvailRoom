@@ -28,6 +28,21 @@ export const verifySubscriptionPaymentSchema = z
     }
   });
 
+export const updateOwnerStatusSchema = z
+  .object({
+    status: z.enum(["ACTIVE", "SUSPENDED"]),
+    reason: z.string().trim().min(2).max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === "SUSPENDED" && !data.reason) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reason"],
+        message: "reason is required when suspending an owner",
+      });
+    }
+  });
+
 export const assignOwnerSubscriptionSchema = z.object({
   planId: z.string().uuid("Valid planId is required"),
   state: z.enum(["TRIAL", "ACTIVE"]).default("ACTIVE"),

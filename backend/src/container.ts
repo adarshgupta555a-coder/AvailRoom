@@ -402,7 +402,8 @@ export const createContainer = (
       : undefined;
   const authenticate = createAuthMiddleware(
     tokenService.verify,
-    checkTenantAccess
+    checkTenantAccess,
+    (userId) => userRepo.isSuspended(userId)
   );
   const requirePermission = createRequirePermission({ rbacService });
   const requireAnyPermission = createRequireAnyPermission({ rbacService });

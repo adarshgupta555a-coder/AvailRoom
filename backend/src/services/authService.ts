@@ -138,6 +138,10 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
       throw unauthorized("Invalid credentials");
     }
 
+    if (record.role === "OWNER" && record.suspendedAt) {
+      throw forbidden("Owner account is suspended", "ACCOUNT_SUSPENDED");
+    }
+
     const tokenPayload: AuthUser = {
       id: record.id,
       role: record.role,
@@ -178,6 +182,10 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
       : null;
     if (!record) {
       throw unauthorized("User account not found");
+    }
+
+    if (record.role === "OWNER" && record.suspendedAt) {
+      throw forbidden("Owner account is suspended", "ACCOUNT_SUSPENDED");
     }
 
     const tokenPayload: AuthUser = {

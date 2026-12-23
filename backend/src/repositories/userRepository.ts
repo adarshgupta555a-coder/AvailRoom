@@ -49,6 +49,7 @@ export const createUserRepository = (
     const select = {
       ...publicUserSelect,
       password: true,
+      suspendedAt: true,
       primaryTenantProfile: {
         select: {
           id: true,
@@ -83,6 +84,7 @@ export const createUserRepository = (
       select: {
         ...publicUserSelect,
         password: true,
+        suspendedAt: true,
         primaryTenantProfile: {
           select: {
             id: true,
@@ -93,6 +95,14 @@ export const createUserRepository = (
         },
       },
     });
+  },
+
+  async isSuspended(id: string): Promise<boolean> {
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { suspendedAt: true },
+    });
+    return Boolean(user?.suspendedAt);
   },
 
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
