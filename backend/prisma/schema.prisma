@@ -191,6 +191,7 @@ model User {
   notificationPref     NotificationPreference?
   deviceTokens         DeviceToken[]
   passwordResetTokens  PasswordResetToken[]
+  refreshSessions      RefreshSession[]
   notifications        Notification[]            @relation("NotificationRecipient")
   roomCategories       RoomCategory[]            @relation("RoomCategoryOwner")
 
@@ -438,6 +439,10 @@ model Tenancy {
   status          TenancyStatus    @default(ACTIVE)
   checkedOutAt    DateTime?        @db.Timestamptz(3)
   checkoutReason  String?
+  // Owner-controlled switches for what the tenant app shows.
+  portalShowOutstanding Boolean @default(true)
+  portalShowDeposit     Boolean @default(true)
+  portalShowDueDates    Boolean @default(true)
   // Current and historic rooms are derived from Occupancy; NO duplicated roomId here.
   tenant          Tenant           @relation(fields: [tenantId, ownerId], references: [id, room_owner_user_id], onDelete: Restrict)
   members         TenantMember[]
@@ -795,7 +800,8 @@ model NotificationPreference {
   inAppEnabled        Boolean  @default(true)
   emailEnabled        Boolean  @default(true)
   pushEnabled         Boolean  @default(true)
-  overdueReminderDays Int      @default(3)
+  // NULL = not chosen: tenants inherit the owner's cadence, owners default to 3.
+  overdueReminderDays Int?
   user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt           DateTime @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime @updatedAt @db.Timestamptz(3)
@@ -856,6 +862,22 @@ model JobExecutionLog {
   @@index([jobName, startedAt])
   @@index([status, startedAt])
   @@map("job_execution_log")
+}
+
+// One row per logged-in device; the refresh JWT carries this id plus currentTokenId.
+model RefreshSession {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  currentTokenId  String    @db.Uuid
+  previousTokenId String?   @db.Uuid
+  rotatedAt       DateTime? @db.Timestamptz(3)
+  expiresAt       DateTime  @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("refresh_session")
 }
 
 model PasswordResetToken {

@@ -1,11 +1,12 @@
 import { internalError } from "../errors/appError.js";
-import type { PrismaClient } from "../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import type {
   CreateOwnerUserData,
   IUserRepository,
   PublicUser,
   UserWithAuthRecord,
 } from "../interfaces/auth.js";
+import { buildMobileCandidates } from "../utils/mobile.js";
 
 const publicUserSelect = {
   id: true,
@@ -16,23 +17,15 @@ const publicUserSelect = {
   createdAt: true,
 } as const;
 
-const buildMobileCandidates = (raw: string): string[] => {
-  const cleaned = raw.replace(/[\s-]/g, "");
-  const noPlus = cleaned.replace(/^\+/, "");
-  const candidates = new Set<string>([raw, cleaned]);
-
-  if (/^\d{10}$/.test(noPlus)) {
-    candidates.add(noPlus);
-    candidates.add(`+91${noPlus}`);
-    candidates.add(`91${noPlus}`);
-  } else if (/^91\d{10}$/.test(noPlus)) {
-    const tenDigit = noPlus.slice(2);
-    candidates.add(tenDigit);
-    candidates.add(`+91${tenDigit}`);
-    candidates.add(`91${tenDigit}`);
-  }
-
-  return [...candidates];
+/** Password changes end every logged-in device. */
+export const revokeAllRefreshSessions = async (
+  tx: Prisma.TransactionClient,
+  userId: string
+): Promise<void> => {
+  await tx.refreshSession.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
 };
 
 /**
@@ -103,9 +96,12 @@ export const createUserRepository = (
   },
 
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { password: passwordHash },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { password: passwordHash },
+      });
+      await revokeAllRefreshSessions(tx, userId);
     });
   },
 
@@ -143,6 +139,7 @@ export const createUserRepository = (
         where: { id: record.userId },
         data: { password: newPasswordHash },
       });
+      await revokeAllRefreshSessions(tx, record.userId);
       return record.userId;
     });
   },
@@ -152,10 +149,11 @@ export const createUserRepository = (
     mobile_no: string
   ): Promise<{ emailExists: boolean; mobileExists: boolean }> {
     const normalizedEmail = email?.trim().toLowerCase();
+    const mobileForms = buildMobileCandidates(mobile_no);
     const existing = await prisma.user.findMany({
       where: {
         OR: [
-          { mobile_no },
+          ...mobileForms.map((form) => ({ mobile_no: form })),
           ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
         ],
       },
@@ -169,7 +167,7 @@ export const createUserRepository = (
       emailExists: normalizedEmail
         ? existing.some((u) => u.email?.toLowerCase() === normalizedEmail)
         : false,
-      mobileExists: existing.some((u) => u.mobile_no === mobile_no),
+      mobileExists: existing.some((u) => mobileForms.includes(u.mobile_no)),
     };
   },
 

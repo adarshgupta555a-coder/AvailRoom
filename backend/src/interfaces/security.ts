@@ -4,6 +4,14 @@ export interface AuthUser {
   id: string;
   role: Roles;
   ownerId?: string | undefined;
+  /** Refresh session (device) this access token was issued for. */
+  sessionId?: string | undefined;
+}
+
+export interface RefreshTokenClaims {
+  userId: string;
+  sessionId: string;
+  tokenId: string;
 }
 
 export interface PasswordHasher {
@@ -16,6 +24,6 @@ export type TokenVerifier = (token: string) => Promise<AuthUser> | AuthUser;
 export interface TokenService {
   sign(payload: AuthUser): string;
   verify: TokenVerifier;
-  signRefresh?: ((payload: AuthUser) => string) | undefined;
-  verifyRefresh?: ((token: string) => AuthUser) | undefined;
+  signRefresh(claims: RefreshTokenClaims): string;
+  verifyRefresh(token: string): RefreshTokenClaims;
 }

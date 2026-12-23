@@ -1,5 +1,5 @@
 import { forbidden, notFound } from "../errors/appError.js";
-import type { PrismaClient } from "../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import type { InvoiceCollectionStatus } from "../interfaces/invoice.js";
 import type {
   ITenantPortalRepository,
@@ -10,6 +10,7 @@ import type {
   PortalTenancySummary,
 } from "../interfaces/tenantPortal.js";
 import { fromPaise, sumPaise, toPaise } from "../utils/money.js";
+import { toPortalVisibility } from "./tenancyRepository.js";
 
 const requireAuthorizedActiveTenancy = async (
   prisma: PrismaClient,
@@ -89,6 +90,45 @@ const computeInvoiceTotals = (
   };
 };
 
+const portalPaymentSelect = {
+  id: true,
+  tenancyId: true,
+  amount: true,
+  method: true,
+  paidOn: true,
+  reference: true,
+  allocations: {
+    select: {
+      invoiceItemId: true,
+      amount: true,
+      invoiceItem: {
+        select: {
+          invoiceId: true,
+          invoice: { select: { status: true } },
+        },
+      },
+    },
+  },
+} as const;
+
+const toPortalPaymentRecord = (
+  row: Prisma.PaymentGetPayload<{ select: typeof portalPaymentSelect }>
+): PortalPaymentRecord => ({
+  id: row.id,
+  tenancyId: row.tenancyId,
+  amount: row.amount.toFixed(2),
+  method: row.method,
+  paidOn: row.paidOn,
+  reference: row.reference,
+  allocations: row.allocations
+    .filter((alloc) => alloc.invoiceItem.invoice.status === "ISSUED")
+    .map((alloc) => ({
+      invoiceItemId: alloc.invoiceItemId,
+      invoiceId: alloc.invoiceItem.invoiceId,
+      amount: alloc.amount.toFixed(2),
+    })),
+});
+
 /**
  * Read-only Data Access Layer for the Primary Tenant self-service portal.
  * Enforces active portal access, active tenancy ownership, ISSUED-only invoice visibility,
@@ -113,6 +153,10 @@ export const createTenantPortalRepository = (
         status: true,
         startsOn: true,
         endsOn: true,
+        dueDay: true,
+        portalShowOutstanding: true,
+        portalShowDeposit: true,
+        portalShowDueDates: true,
         occupancies: {
           where: {
             startsOn: { lte: asOfDate },
@@ -220,6 +264,8 @@ export const createTenantPortalRepository = (
       outstandingTotal: fromPaise(
         Math.max(0, totalBilledPaise - totalPaidPaise)
       ),
+      dueDay: tenancy.dueDay,
+      visibility: toPortalVisibility(tenancy),
       members: tenancy.members,
     };
   },
@@ -379,26 +425,7 @@ export const createTenantPortalRepository = (
     const [rows, total] = await Promise.all([
       prisma.payment.findMany({
         where,
-        select: {
-          id: true,
-          tenancyId: true,
-          amount: true,
-          method: true,
-          paidOn: true,
-          reference: true,
-          allocations: {
-            select: {
-              invoiceItemId: true,
-              amount: true,
-              invoiceItem: {
-                select: {
-                  invoiceId: true,
-                  invoice: { select: { status: true } },
-                },
-              },
-            },
-          },
-        },
+        select: portalPaymentSelect,
         orderBy: [{ paidOn: "desc" }, { createdAt: "desc" }],
         skip: filter.skip,
         take: filter.take,
@@ -406,23 +433,19 @@ export const createTenantPortalRepository = (
       prisma.payment.count({ where }),
     ]);
 
-    const items: PortalPaymentRecord[] = rows.map((row) => ({
-      id: row.id,
-      tenancyId: row.tenancyId,
-      amount: row.amount.toFixed(2),
-      method: row.method,
-      paidOn: row.paidOn,
-      reference: row.reference,
-      allocations: row.allocations
-        .filter((alloc) => alloc.invoiceItem.invoice.status === "ISSUED")
-        .map((alloc) => ({
-          invoiceItemId: alloc.invoiceItemId,
-          invoiceId: alloc.invoiceItem.invoiceId,
-          amount: alloc.amount.toFixed(2),
-        })),
-    }));
+    return { items: rows.map(toPortalPaymentRecord), total };
+  },
 
-    return { items, total };
+  async findPostedPayment(userId, paymentId) {
+    const { id: activeTenancyId } = await requireAuthorizedActiveTenancy(
+      prisma,
+      userId
+    );
+    const row = await prisma.payment.findFirst({
+      where: { id: paymentId, tenancyId: activeTenancyId, status: "POSTED" },
+      select: portalPaymentSelect,
+    });
+    return row ? toPortalPaymentRecord(row) : null;
   },
 
   async getDepositSummary(

@@ -1,13 +1,9 @@
 import { z } from "zod";
-
-const mobileSchema = z
-  .string()
-  .trim()
-  .regex(/^\+?[1-9]\d{9,14}$/, "Valid mobile number is required");
+import { mobileSchema, normalizeMobile } from "../utils/mobile.js";
 
 export const registerOwnerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
-  mobile_no: mobileSchema,
+  mobile_no: mobileSchema(),
   email: z
     .string()
     .trim()
@@ -24,7 +20,15 @@ export const loginSchema = z
   .object({
     identifier: z.string().trim().min(1).optional(),
     email: z.string().trim().email().toLowerCase().optional(),
-    mobile_no: mobileSchema.optional(),
+    // Kept as typed: the repository looks up every stored form of the number.
+    mobile_no: z
+      .string()
+      .trim()
+      .refine(
+        (value) => normalizeMobile(value) !== null,
+        "Valid mobile number is required"
+      )
+      .optional(),
     password: z.string().min(1, "Password is required"),
   })
   .superRefine((data, ctx) => {

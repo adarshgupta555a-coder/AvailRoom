@@ -1,6 +1,7 @@
 import type { SubscriptionPaymentStatus } from "../generated/prisma/enums.js";
 import type { PaginationMeta } from "../utils/pagination.js";
 import type {
+  AdminSubscriptionPaymentRecord,
   SubscriptionPaymentRecord,
   SubscriptionRecord,
 } from "./subscription.js";
@@ -104,7 +105,10 @@ export interface IAdminService {
     status?: SubscriptionPaymentStatus | undefined;
     page?: number | undefined;
     limit?: number | undefined;
-  }): Promise<{ items: SubscriptionPaymentRecord[]; meta: PaginationMeta }>;
+  }): Promise<{
+    items: AdminSubscriptionPaymentRecord[];
+    meta: PaginationMeta;
+  }>;
   verifySubscriptionPayment(
     actorId: string,
     paymentId: string,

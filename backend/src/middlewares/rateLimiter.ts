@@ -1,10 +1,11 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 
 export interface RateLimiterOptions {
   windowMs?: number | undefined;
   max?: number | undefined;
   message?: string | undefined;
+  skip?: ((req: Request) => boolean) | undefined;
 }
 
 /**
@@ -21,6 +22,7 @@ export const createRateLimiter = (
     limit: options.max ?? 100,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    ...(options.skip ? { skip: options.skip } : {}),
     handler(_req, res) {
       res.status(429).json({
         success: false,
@@ -30,6 +32,19 @@ export const createRateLimiter = (
     },
   });
 };
+
+export const REFRESH_PATH = "/api/v1/auth/refresh";
+
+/**
+ * Separate, higher limit for silent token refresh. Many mobile users share one
+ * carrier IP, so refresh must not consume the login or global API budget.
+ */
+export const createRefreshRateLimiter = (): RequestHandler =>
+  createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    message: "Too many token refresh requests, please try again later",
+  });
 
 /**
  * Stricter rate limiter preset for authentication endpoints (login/register).

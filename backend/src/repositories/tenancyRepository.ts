@@ -6,6 +6,7 @@ import type {
 import type {
   CheckoutResult,
   ITenancyRepository,
+  PortalVisibility,
   OccupancyRecord,
   RentTermRecord,
   RoomTransferRecord,
@@ -96,6 +97,16 @@ const toCheckoutRecord = (row: {
   createdAt: row.createdAt,
 });
 
+export const toPortalVisibility = (row: {
+  portalShowOutstanding: boolean;
+  portalShowDeposit: boolean;
+  portalShowDueDates: boolean;
+}): PortalVisibility => ({
+  showOutstanding: row.portalShowOutstanding,
+  showDeposit: row.portalShowDeposit,
+  showDueDates: row.portalShowDueDates,
+});
+
 const toTenancyRecord = (row: {
   id: string;
   tenantId: string;
@@ -106,6 +117,9 @@ const toTenancyRecord = (row: {
   status: TenancyStatus;
   checkedOutAt: Date | null;
   checkoutReason: string | null;
+  portalShowOutstanding: boolean;
+  portalShowDeposit: boolean;
+  portalShowDueDates: boolean;
   createdAt: Date;
   updatedAt: Date;
   rentTerms?: Array<{
@@ -143,6 +157,7 @@ const toTenancyRecord = (row: {
     status: row.status,
     checkedOutAt: row.checkedOutAt,
     checkoutReason: row.checkoutReason,
+    portalVisibility: toPortalVisibility(row),
     ...(terms.length > 0
       ? {
           currentMonthlyRent: activeTerm
@@ -533,6 +548,32 @@ export const createTenancyRepository = (
         },
       });
     });
+  },
+
+  async updatePortalVisibilityForOwner(tenancyId, ownerId, input) {
+    const existing = await prisma.tenancy.findFirst({
+      where: { id: tenancyId, ownerId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw notFound("Tenancy not found");
+    }
+
+    const updated = await prisma.tenancy.update({
+      where: { id: existing.id },
+      data: {
+        ...(input.showOutstanding !== undefined
+          ? { portalShowOutstanding: input.showOutstanding }
+          : {}),
+        ...(input.showDeposit !== undefined
+          ? { portalShowDeposit: input.showDeposit }
+          : {}),
+        ...(input.showDueDates !== undefined
+          ? { portalShowDueDates: input.showDueDates }
+          : {}),
+      },
+    });
+    return toPortalVisibility(updated);
   },
 
   async updateMemberForOwner(

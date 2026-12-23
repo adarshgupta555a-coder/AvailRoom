@@ -8,6 +8,7 @@ import type {
 } from "../generated/prisma/enums.js";
 import type { PaginationMeta } from "../utils/pagination.js";
 import type { InvoiceCollectionStatus } from "./invoice.js";
+import type { PortalVisibility } from "./tenancy.js";
 
 export interface PortalMemberSummary {
   id: string;
@@ -36,6 +37,8 @@ export interface PortalTenancySummary {
   currentMonthlyRent: string | null;
   currentRentEffectiveFrom: Date | null;
   outstandingTotal: string;
+  dueDay: number | null;
+  visibility: PortalVisibility;
   members: PortalMemberSummary[];
 }
 
@@ -136,6 +139,10 @@ export interface ITenantPortalRepository {
     skip: number;
     take: number;
   }): Promise<{ items: PortalPaymentRecord[]; total: number }>;
+  findPostedPayment(
+    userId: string,
+    paymentId: string
+  ): Promise<PortalPaymentRecord | null>;
   getDepositSummary(userId: string): Promise<PortalDepositSummary | null>;
 }
 
@@ -163,5 +170,7 @@ export interface ITenantPortalService {
       limit?: number | undefined;
     }
   ): Promise<{ items: PortalPaymentRecord[]; meta: PaginationMeta }>;
+  getInvoicePdf(userId: string, invoiceId: string): Promise<Buffer>;
+  getPaymentReceiptPdf(userId: string, paymentId: string): Promise<Buffer>;
   getDeposit(userId: string): Promise<PortalDepositSummary>;
 }

@@ -10,6 +10,7 @@ import {
   createRentTermSchema,
   createTenancySchema,
   memberLeaveSchema,
+  portalVisibilitySchema,
   tenancyListQuerySchema,
   tenancyMemberParamsSchema,
   transferRoomSchema,
@@ -27,6 +28,7 @@ export interface TenancyController {
   listMembers: RequestHandler;
   addMember: RequestHandler;
   updateMember: RequestHandler;
+  updatePortalVisibility: RequestHandler;
   markMemberLeft: RequestHandler;
   listRentTerms: RequestHandler;
   createRentTerm: RequestHandler;
@@ -126,6 +128,23 @@ export const createTenancyController = (
     res.status(200).json({
       success: true,
       data: { member },
+    });
+  }),
+
+  updatePortalVisibility: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const ownerId = resolveScopedOwnerId(req.user);
+    const { id } = uuidParamSchema.parse(req.params);
+    const body = portalVisibilitySchema.parse(req.body);
+    const portalVisibility = await deps.tenancyService.updatePortalVisibility(
+      ownerId,
+      id,
+      body
+    );
+
+    res.status(200).json({
+      success: true,
+      data: { portalVisibility },
     });
   }),
 

@@ -10,9 +10,9 @@ All paths below are verified against the implemented Express backend (`backend/s
 - `GET /api/health`
 - `POST /api/v1/auth/register` *(Owner registration only; returns `token` + `refreshToken`)*
 - `POST /api/v1/auth/login` *(supports email, 10-digit mobile, or `+91` mobile; returns `token` + `refreshToken`)*
-- `POST /api/v1/auth/refresh` *(body `{ refreshToken }` → returns new `token` + `refreshToken`)*
+- `POST /api/v1/auth/refresh` *(body `{ refreshToken }` → returns new `token` + `refreshToken`; always save the new `refreshToken`, the old one stops working)*
 - `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`, `POST /api/v1/auth/change-password`
-- `POST /api/v1/auth/logout`
+- `POST /api/v1/auth/logout` *(send the access token, and `{ refreshToken }` in case it has expired; ends this device's session)*
 - `GET /api/v1/auth/me`
 
 ### Shared Notifications (`OWNER` & `TENANT`, `notification.read` / `notification.manage`)
@@ -36,10 +36,10 @@ All paths below are verified against the implemented Express backend (`backend/s
   - `GET /api/v1/dashboard/summary`
   - `GET /api/v1/subscriptions/plans`, `GET /api/v1/subscriptions/me`, `GET / POST /api/v1/subscriptions/payments`
 - **Properties, Room Categories, Rooms & Uploads:**
-  - `GET / POST /api/v1/properties`, `GET / PATCH /api/v1/properties/:id`, `POST /api/v1/properties/:id/archive`
+  - `GET / POST /api/v1/properties`, `GET / PATCH /api/v1/properties/:id`, `POST /api/v1/properties/:id/archive` *(list returns ACTIVE only; `recordState=ARCHIVED` or `ALL` for others)*
   - `GET / POST /api/v1/properties/:propertyId/electricity-rates`
   - `GET / POST /api/v1/room-categories`, `GET / PATCH /api/v1/room-categories/:id`, `POST /api/v1/room-categories/:id/archive`
-  - `GET /api/v1/rooms` *(all owner rooms; filters: `propertyId`, `categoryId`, `occupancyStatus`, `status`, `recordState`)*
+  - `GET /api/v1/rooms` *(all owner rooms; filters: `propertyId`, `categoryId`, `occupancyStatus`, `status`, `recordState`; ACTIVE only by default)*
   - `GET / POST /api/v1/properties/:propertyId/rooms`, `POST /api/v1/properties/:propertyId/rooms/bulk` *(supports `categoryId` auto-pricing)*
   - `GET / PATCH /api/v1/rooms/:id`, `POST /api/v1/rooms/:id/archive`
   - `POST /api/v1/uploads` *(multipart `file`, max 5MB JPEG/PNG/WEBP/PDF → `{ url, filename, mimeType, size, storage }`)*

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mobileSchema } from "../utils/mobile.js";
 
 const moneyStringSchema = z
   .string()
@@ -13,10 +14,9 @@ const positiveMoneyStringSchema = moneyStringSchema.refine(
   "Amount must be greater than zero"
 );
 
-const memberMobileSchema = z
-  .string()
-  .trim()
-  .regex(/^\+?[1-9]\d{9,14}$/, "Valid roommate mobile number is required");
+const memberMobileSchema = mobileSchema(
+  "Valid roommate mobile number is required"
+);
 
 const memberAadhaarSchema = z
   .string()
@@ -112,7 +112,7 @@ export const addMemberSchema = z
 export const updateMemberSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
-    mobile: z.string().trim().max(20).nullable(),
+    mobile: memberMobileSchema.nullable(),
     email: z.string().trim().email().toLowerCase().nullable(),
     address: z.string().trim().max(300).nullable(),
     dateOfBirth: z.string().date().nullable(),
@@ -127,6 +127,17 @@ export const updateMemberSchema = z
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided for update",
+  });
+
+export const portalVisibilitySchema = z
+  .object({
+    showOutstanding: z.boolean(),
+    showDeposit: z.boolean(),
+    showDueDates: z.boolean(),
+  })
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one visibility flag must be provided",
   });
 
 export const memberLeaveSchema = z.object({

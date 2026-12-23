@@ -122,10 +122,14 @@ describe("Simple SOLID backend", () => {
   });
 
   it("authenticates valid Bearer and Cookie JWT tokens", async () => {
-    const token = jwt.sign({ role: "OWNER" }, TEST_SECRET, {
-      subject: "owner-1",
-      expiresIn: "1h",
-    });
+    const token = jwt.sign(
+      { role: "OWNER", tokenType: "access" },
+      TEST_SECRET,
+      {
+        subject: "owner-1",
+        expiresIn: "1h",
+      }
+    );
 
     const bearerRes = await request(app)
       .get("/api/v1/auth/me")
@@ -141,12 +145,20 @@ describe("Simple SOLID backend", () => {
   });
 
   it("enforces role authorization (403 for TENANT, 200 for OWNER)", async () => {
-    const tenantToken = jwt.sign({ role: "TENANT" }, TEST_SECRET, {
-      subject: "t-1",
-    });
-    const ownerToken = jwt.sign({ role: "OWNER" }, TEST_SECRET, {
-      subject: "o-1",
-    });
+    const tenantToken = jwt.sign(
+      { role: "TENANT", tokenType: "access" },
+      TEST_SECRET,
+      {
+        subject: "t-1",
+      }
+    );
+    const ownerToken = jwt.sign(
+      { role: "OWNER", tokenType: "access" },
+      TEST_SECRET,
+      {
+        subject: "o-1",
+      }
+    );
 
     const forbiddenRes = await request(app)
       .get("/api/v1/test/owner-only")

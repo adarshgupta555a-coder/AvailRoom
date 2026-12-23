@@ -25,8 +25,14 @@ export const updatePropertySchema = createPropertySchema
     message: "At least one field must be provided for update",
   });
 
+/** Lists show ACTIVE records unless ARCHIVED or ALL is requested. */
+export const recordStateFilterSchema = z
+  .enum(["ACTIVE", "ARCHIVED", "ALL"])
+  .default("ACTIVE")
+  .transform((value) => (value === "ALL" ? undefined : value));
+
 export const propertyListQuerySchema = z.object({
-  recordState: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
+  recordState: recordStateFilterSchema,
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
 });

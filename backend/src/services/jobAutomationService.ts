@@ -12,6 +12,7 @@ import type {
   SubscriptionAutomationJobSummary,
 } from "../interfaces/job.js";
 import type { INotificationService } from "../interfaces/notification.js";
+import { DEFAULT_OVERDUE_REMINDER_DAYS } from "../repositories/notificationRepository.js";
 import { getBusinessDateUtc } from "../repositories/quotaHelper.js";
 import { intervalsOverlap } from "../utils/intervals.js";
 import { fromPaise, sumPaise, toPaise } from "../utils/money.js";
@@ -207,6 +208,13 @@ export const createJobAutomationService = (
                       },
                     },
                   },
+                  owner: {
+                    select: {
+                      notificationPref: {
+                        select: { overdueReminderDays: true },
+                      },
+                    },
+                  },
                 },
               },
             },
@@ -257,7 +265,9 @@ export const createJobAutomationService = (
           );
           const cadence =
             inv.tenancy.tenant.loginUser.notificationPref
-              ?.overdueReminderDays ?? 3;
+              ?.overdueReminderDays ??
+            inv.tenancy.tenant.owner.notificationPref?.overdueReminderDays ??
+            DEFAULT_OVERDUE_REMINDER_DAYS;
 
           if (daysOverdue > 1 && daysOverdue % cadence !== 0) {
             summary.skippedByPreferenceOrSchedule += 1;

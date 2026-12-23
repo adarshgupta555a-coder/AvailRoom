@@ -19,9 +19,11 @@ import { createTenancyRepository } from "../src/repositories/tenancyRepository.j
 import { createTenantRepository } from "../src/repositories/tenantRepository.js";
 import { createUserRepository } from "../src/repositories/userRepository.js";
 import { createUploadRouter } from "../src/routes/uploadRoutes.js";
+import { createRefreshSessionRepository } from "../src/repositories/refreshSessionRepository.js";
 import { createAuthService } from "../src/services/authService.js";
 import { createInvoiceService } from "../src/services/invoiceService.js";
 import { createPasswordHasher } from "../src/utils/password.js";
+import { createRefreshSessionMock } from "./helpers/refreshSessionMock.js";
 
 const SECRET = "test-secret-minimum-sixteen-chars";
 
@@ -211,6 +213,9 @@ describe("Production fixes, performance queries & mobile APIs", () => {
     };
 
     const authService = createAuthService({
+      refreshSessionRepo: createRefreshSessionRepository({
+        refreshSession: createRefreshSessionMock(),
+      } as never),
       userRepo: {
         findById: vi.fn(async () => userRecord),
         findAuthByIdentifier: vi.fn(async () => userRecord),

@@ -58,6 +58,16 @@ export interface SubscriptionPaymentRecord {
   createdAt: Date;
 }
 
+export interface AdminSubscriptionPaymentRecord extends SubscriptionPaymentRecord {
+  owner: {
+    id: string;
+    name: string;
+    email: string | null;
+    mobile_no: string;
+  };
+  plan: { id: string; name: string; price: string | null };
+}
+
 export interface SubmitPaymentInput {
   requestedPlanId: string;
   amount: string;
@@ -110,7 +120,7 @@ export interface ISubscriptionRepository {
     status?: SubscriptionPaymentStatus | undefined;
     skip: number;
     take: number;
-  }): Promise<{ items: SubscriptionPaymentRecord[]; total: number }>;
+  }): Promise<{ items: AdminSubscriptionPaymentRecord[]; total: number }>;
   findPaymentById(id: string): Promise<SubscriptionPaymentRecord | null>;
   verifyOrRejectPaymentAtomically(input: VerifyPaymentRepoInput): Promise<{
     payment: SubscriptionPaymentRecord;

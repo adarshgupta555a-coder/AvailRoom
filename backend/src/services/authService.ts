@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   badRequest,
   conflict,
@@ -9,8 +9,10 @@ import type { IAuditService } from "../interfaces/audit.js";
 import type {
   AuthResult,
   IAuthService,
+  IRefreshSessionRepository,
   IUserRepository,
   LoginInput,
+  LogoutInput,
   MeResult,
   PublicUser,
   RegisterOwnerInput,
@@ -22,9 +24,11 @@ import type {
   PasswordHasher,
   TokenService,
 } from "../interfaces/security.js";
+import { REFRESH_TOKEN_TTL_SECONDS } from "../middlewares/authMiddleware.js";
 
 export interface AuthServiceDeps {
   userRepo: IUserRepository;
+  refreshSessionRepo: IRefreshSessionRepository;
   passwordHasher: PasswordHasher;
   tokenService: TokenService;
   rbacService: IRbacService;
@@ -34,6 +38,32 @@ export interface AuthServiceDeps {
 
 const hashResetToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
+
+const refreshExpiry = (): Date =>
+  new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);
+
+/** Opens a refresh session for this device and issues its first token pair. */
+const startSession = async (
+  deps: AuthServiceDeps,
+  payload: AuthUser
+): Promise<{ token: string; refreshToken: string }> => {
+  const sessionId = randomUUID();
+  const tokenId = randomUUID();
+  await deps.refreshSessionRepo.create({
+    sessionId,
+    userId: payload.id,
+    tokenId,
+    expiresAt: refreshExpiry(),
+  });
+  return {
+    token: deps.tokenService.sign({ ...payload, sessionId }),
+    refreshToken: deps.tokenService.signRefresh({
+      userId: payload.id,
+      sessionId,
+      tokenId,
+    }),
+  };
+};
 
 const toPublicUser = (record: PublicUser): PublicUser => ({
   id: record.id,
@@ -72,11 +102,7 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
       user.id,
       user.role
     );
-    const token = deps.tokenService.sign({ id: user.id, role: user.role });
-    const refreshToken = deps.tokenService.signRefresh?.({
-      id: user.id,
-      role: user.role,
-    });
+    const tokens = await startSession(deps, { id: user.id, role: user.role });
 
     await deps.auditService.record({
       actorId: user.id,
@@ -93,8 +119,7 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
 
     return {
       user,
-      token,
-      ...(refreshToken ? { refreshToken } : {}),
+      ...tokens,
       permissions: [...permissions],
     };
   },
@@ -130,8 +155,7 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
       record.id,
       record.role
     );
-    const token = deps.tokenService.sign(tokenPayload);
-    const refreshToken = deps.tokenService.signRefresh?.(tokenPayload);
+    const tokens = await startSession(deps, tokenPayload);
 
     await deps.auditService.record({
       actorId: record.id,
@@ -142,19 +166,15 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
 
     return {
       user: toPublicUser(record),
-      token,
-      ...(refreshToken ? { refreshToken } : {}),
+      ...tokens,
       permissions: [...permissions],
     };
   },
 
   async refresh(refreshToken: string): Promise<AuthResult> {
-    if (!deps.tokenService.verifyRefresh) {
-      throw unauthorized("Refresh tokens are not enabled");
-    }
-    const decoded = deps.tokenService.verifyRefresh(refreshToken);
+    const claims = deps.tokenService.verifyRefresh(refreshToken);
     const record = deps.userRepo.findAuthById
-      ? await deps.userRepo.findAuthById(decoded.id)
+      ? await deps.userRepo.findAuthById(claims.userId)
       : null;
     if (!record) {
       throw unauthorized("User account not found");
@@ -177,13 +197,22 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
       record.id,
       record.role
     );
-    const nextToken = deps.tokenService.sign(tokenPayload);
-    const nextRefreshToken = deps.tokenService.signRefresh?.(tokenPayload);
+    const tokenId = await deps.refreshSessionRepo.rotate({
+      ...claims,
+      nextTokenId: randomUUID(),
+      expiresAt: refreshExpiry(),
+    });
+    if (!tokenId) {
+      throw unauthorized("Session has ended, please log in again");
+    }
 
     return {
       user: toPublicUser(record),
-      token: nextToken,
-      ...(nextRefreshToken ? { refreshToken: nextRefreshToken } : {}),
+      token: deps.tokenService.sign({
+        ...tokenPayload,
+        sessionId: claims.sessionId,
+      }),
+      refreshToken: deps.tokenService.signRefresh({ ...claims, tokenId }),
       permissions: [...permissions],
     };
   },
@@ -299,7 +328,21 @@ export const createAuthService = (deps: AuthServiceDeps): IAuthService => ({
     };
   },
 
-  async logout(userId: string): Promise<void> {
+  async logout(input: LogoutInput): Promise<void> {
+    let { userId, sessionId } = input;
+    if (!userId && input.refreshToken) {
+      // The access token may have expired; the refresh token still identifies the device.
+      try {
+        ({ userId, sessionId } = deps.tokenService.verifyRefresh(
+          input.refreshToken
+        ));
+      } catch {
+        return;
+      }
+    }
+    if (!userId) return;
+
+    if (sessionId) await deps.refreshSessionRepo.revoke(sessionId, userId);
     await deps.auditService.record({
       actorId: userId,
       action: "LOGOUT",

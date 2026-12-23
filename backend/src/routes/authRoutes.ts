@@ -4,7 +4,9 @@ import type { AuthController } from "../controllers/authController.js";
 export interface AuthRouterDeps {
   authController: AuthController;
   authenticate: RequestHandler;
+  optionalAuthenticate: RequestHandler;
   authRateLimiter?: RequestHandler | undefined;
+  refreshRateLimiter?: RequestHandler | undefined;
 }
 
 /**
@@ -18,7 +20,11 @@ export const createAuthRouter = (deps: AuthRouterDeps): Router => {
 
   router.post("/register", ...limitMiddleware, deps.authController.register);
   router.post("/login", ...limitMiddleware, deps.authController.login);
-  router.post("/refresh", ...limitMiddleware, deps.authController.refresh);
+  router.post(
+    "/refresh",
+    ...(deps.refreshRateLimiter ? [deps.refreshRateLimiter] : []),
+    deps.authController.refresh
+  );
   router.post(
     "/forgot-password",
     ...limitMiddleware,
@@ -34,7 +40,7 @@ export const createAuthRouter = (deps: AuthRouterDeps): Router => {
     deps.authenticate,
     deps.authController.changePassword
   );
-  router.post("/logout", deps.authController.logout);
+  router.post("/logout", deps.optionalAuthenticate, deps.authController.logout);
   router.get("/me", deps.authenticate, deps.authController.me);
 
   return router;

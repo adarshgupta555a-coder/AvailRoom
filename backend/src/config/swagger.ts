@@ -82,6 +82,7 @@ import {
   createRentTermSchema,
   createTenancySchema,
   memberLeaveSchema,
+  portalVisibilitySchema,
   tenancyListQuerySchema,
   transferRoomSchema,
   updateMemberSchema,
@@ -189,12 +190,36 @@ const listEnvelope = (schemaRef: string, withMeta = true): JsonSchemaObject =>
     withMeta
   );
 
+const wrappedListEnvelope = (
+  key: string,
+  schemaRef: string,
+  extra: Record<string, JsonSchemaObject> = {}
+): JsonSchemaObject =>
+  dataEnvelope({
+    type: "object",
+    properties: {
+      [key]: {
+        type: "array",
+        items: { $ref: `#/components/schemas/${schemaRef}` },
+      },
+      ...extra,
+    },
+  });
+
+const paginationParams: JsonSchemaObject[] = ["page", "limit"].map((name) => ({
+  name,
+  in: "query",
+  required: false,
+  schema: { type: "integer", minimum: 1 },
+}));
+
 const op = (
   tag: string,
   summary: string,
   opts: {
     public?: boolean;
     parameters?: JsonSchemaObject[];
+    multipartFile?: boolean;
     requestBodyRef?: string;
     requestBodySchema?: JsonSchemaObject;
     responseStatus?: "200" | "201";
@@ -232,6 +257,19 @@ const op = (
               "application/json": {
                 schema: bodySchema,
               },
+              ...(opts.multipartFile
+                ? {
+                    "multipart/form-data": {
+                      schema: {
+                        type: "object",
+                        required: ["file"],
+                        properties: {
+                          file: { type: "string", format: "binary" },
+                        },
+                      },
+                    },
+                  }
+                : {}),
             },
           },
         }
@@ -314,6 +352,7 @@ export const createSwaggerSpec = (
     CreateTenancyRequest: zodToOpenApiSchema(createTenancySchema),
     AddMemberRequest: zodToOpenApiSchema(addMemberSchema),
     UpdateMemberRequest: zodToOpenApiSchema(updateMemberSchema),
+    PortalVisibilityRequest: zodToOpenApiSchema(portalVisibilitySchema),
     MemberLeaveRequest: zodToOpenApiSchema(memberLeaveSchema),
     CreateRentTermRequest: zodToOpenApiSchema(createRentTermSchema),
     TransferRoomRequest: zodToOpenApiSchema(transferRoomSchema),
@@ -367,14 +406,9 @@ export const createSwaggerSpec = (
       type: "object",
       properties: {
         success: { type: "boolean", example: false },
-        error: {
-          type: "object",
-          properties: {
-            code: { type: "string" },
-            message: { type: "string" },
-            details: { nullable: true },
-          },
-        },
+        message: { type: "string" },
+        code: { type: "string", example: "VALIDATION_ERROR" },
+        details: { nullable: true },
       },
     },
     PaginationMeta: {
@@ -391,10 +425,94 @@ export const createSwaggerSpec = (
       properties: {
         id: { type: "string", format: "uuid" },
         name: { type: "string" },
-        mobile_no: { type: "string", nullable: true },
-        email: { type: "string", format: "email", nullable: true },
+        mobile_no: { type: "string", example: "+919876543210" },
+        email: { type: "string", nullable: true },
         role: { type: "string", enum: ["SUPER_ADMIN", "OWNER", "TENANT"] },
+        createdAt: { type: "string", format: "date-time" },
+      },
+    },
+    AuthSession: {
+      type: "object",
+      properties: {
+        user: { $ref: "#/components/schemas/UserSummary" },
+        token: { type: "string" },
+        refreshToken: { type: "string" },
         permissions: { type: "array", items: { type: "string" } },
+      },
+    },
+    PortalVisibility: {
+      type: "object",
+      properties: {
+        showOutstanding: { type: "boolean" },
+        showDeposit: { type: "boolean" },
+        showDueDates: { type: "boolean" },
+      },
+    },
+    OwnerSummary: {
+      type: "object",
+      properties: {
+        id: { type: "string", format: "uuid" },
+        name: { type: "string" },
+        email: { type: "string", nullable: true },
+        mobile_no: { type: "string" },
+        createdAt: { type: "string", format: "date-time" },
+        propertyCount: { type: "integer" },
+        roomCount: { type: "integer" },
+        liveSubscription: {
+          allOf: [{ $ref: "#/components/schemas/Subscription" }],
+          nullable: true,
+        },
+      },
+    },
+    OwnerDetail: {
+      type: "object",
+      properties: {
+        id: { type: "string", format: "uuid" },
+        name: { type: "string" },
+        email: { type: "string", nullable: true },
+        mobile_no: { type: "string" },
+        createdAt: { type: "string", format: "date-time" },
+        propertyCount: { type: "integer" },
+        roomCount: { type: "integer" },
+        tenantCount: { type: "integer" },
+        subscriptions: {
+          type: "array",
+          items: { $ref: "#/components/schemas/Subscription" },
+        },
+        payments: {
+          type: "array",
+          items: { $ref: "#/components/schemas/SubscriptionPayment" },
+        },
+        properties: {
+          type: "array",
+          items: { type: "object", additionalProperties: true },
+        },
+        rooms: {
+          type: "array",
+          items: { type: "object", additionalProperties: true },
+        },
+        tenants: {
+          type: "array",
+          items: { type: "object", additionalProperties: true },
+        },
+      },
+    },
+    RoomCategory: {
+      type: "object",
+      properties: {
+        id: { type: "string", format: "uuid" },
+        ownerId: { type: "string", format: "uuid" },
+        name: { type: "string" },
+        description: { type: "string", nullable: true },
+        defaultRent: { type: "string", example: "12000.00" },
+        defaultMaxRes: { type: "integer", nullable: true },
+        isAc: { type: "boolean" },
+        attachedBathroom: { type: "boolean" },
+        isFurnished: { type: "boolean" },
+        recordState: { type: "string", enum: ["ACTIVE", "ARCHIVED"] },
+        roomCount: { type: "integer" },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
       },
     },
     SubscriptionPlan: {
@@ -404,9 +522,16 @@ export const createSwaggerSpec = (
         code: { type: "string" },
         name: { type: "string" },
         tier: { type: "string", enum: ["FREE", "PAID"] },
-        price: { type: "string", example: "999.00" },
-        maxProperties: { type: "integer", nullable: true },
-        maxRooms: { type: "integer", nullable: true },
+        billingInterval: {
+          type: "string",
+          enum: ["MONTHLY", "QUARTERLY", "YEARLY"],
+          nullable: true,
+        },
+        price: { type: "string", nullable: true, example: "999.00" },
+        propertyLimit: { type: "integer", nullable: true },
+        roomLimit: { type: "integer", nullable: true },
+        trialDays: { type: "integer" },
+        graceDays: { type: "integer" },
         isActive: { type: "boolean" },
       },
     },
@@ -418,12 +543,23 @@ export const createSwaggerSpec = (
         planId: { type: "string", format: "uuid" },
         state: {
           type: "string",
-          enum: ["TRIAL", "ACTIVE", "GRACE", "EXPIRED"],
+          enum: [
+            "SCHEDULED",
+            "TRIAL",
+            "ACTIVE",
+            "GRACE",
+            "EXPIRED",
+            "CANCELLED",
+          ],
         },
         startsAt: { type: "string", format: "date-time" },
         endsAt: { type: "string", format: "date-time", nullable: true },
-        maxPropertiesSnapshot: { type: "integer", nullable: true },
-        maxRoomsSnapshot: { type: "integer", nullable: true },
+        trialEndsAt: { type: "string", format: "date-time", nullable: true },
+        graceEndsAt: { type: "string", format: "date-time", nullable: true },
+        priceSnapshot: { type: "string", nullable: true, example: "999.00" },
+        propertyLimitSnapshot: { type: "integer", nullable: true },
+        roomLimitSnapshot: { type: "integer", nullable: true },
+        createdAt: { type: "string", format: "date-time" },
       },
     },
     SubscriptionPayment: {
@@ -441,23 +577,58 @@ export const createSwaggerSpec = (
         reference: { type: "string", nullable: true },
         status: { type: "string", enum: ["PENDING", "VERIFIED", "REJECTED"] },
         rejectionReason: { type: "string", nullable: true },
+        subscriptionId: { type: "string", format: "uuid", nullable: true },
+        verifiedById: { type: "string", format: "uuid", nullable: true },
+        verifiedAt: { type: "string", format: "date-time", nullable: true },
+        createdAt: { type: "string", format: "date-time" },
       },
+    },
+    AdminSubscriptionPayment: {
+      allOf: [
+        { $ref: "#/components/schemas/SubscriptionPayment" },
+        {
+          type: "object",
+          required: ["owner", "plan"],
+          properties: {
+            owner: {
+              type: "object",
+              properties: {
+                id: { type: "string", format: "uuid" },
+                name: { type: "string" },
+                email: { type: "string", nullable: true },
+                mobile_no: { type: "string" },
+              },
+            },
+            plan: {
+              type: "object",
+              properties: {
+                id: { type: "string", format: "uuid" },
+                name: { type: "string" },
+                price: { type: "string", nullable: true, example: "999.00" },
+              },
+            },
+          },
+        },
+      ],
     },
     Property: {
       type: "object",
       properties: {
         id: { type: "string", format: "uuid" },
-        ownerId: { type: "string", format: "uuid" },
+        owner_id: { type: "string", format: "uuid" },
         name: { type: "string" },
+        address: { type: "string", nullable: true },
         addressLine1: { type: "string" },
         addressLine2: { type: "string", nullable: true },
         city: { type: "string", nullable: true },
         state: { type: "string", nullable: true },
         postalCode: { type: "string", nullable: true },
+        imageUrl: { type: "string", nullable: true },
         recordState: { type: "string", enum: ["ACTIVE", "ARCHIVED"] },
-        totalRooms: { type: "integer" },
-        occupiedRooms: { type: "integer" },
-        vacantRooms: { type: "integer" },
+        activeRoomCount: { type: "integer" },
+        occupiedRoomCount: { type: "integer" },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
       },
     },
     ElectricityRate: {
@@ -474,30 +645,55 @@ export const createSwaggerSpec = (
       type: "object",
       properties: {
         id: { type: "string", format: "uuid" },
-        propertyId: { type: "string", format: "uuid" },
+        owner_id: { type: "string", format: "uuid" },
+        property_id: { type: "string", format: "uuid" },
+        categoryId: { type: "string", format: "uuid", nullable: true },
         number: { type: "string" },
         floor: { type: "string", nullable: true },
         maxResidents: { type: "integer", nullable: true },
-        asked_rent: { type: "string", nullable: true, example: "8000.00" },
+        asked_rent: { type: "string", nullable: true, example: "999.00" },
+        image_of_room: { type: "string", nullable: true },
         isAc: { type: "boolean" },
         attachedBathroom: { type: "boolean" },
         isFurnished: { type: "boolean" },
         recordState: { type: "string", enum: ["ACTIVE", "ARCHIVED"] },
+        isOccupied: { type: "boolean" },
         occupancyStatus: { type: "string", enum: ["OCCUPIED", "VACANT"] },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
       },
     },
     Tenant: {
       type: "object",
       properties: {
         id: { type: "string", format: "uuid" },
-        ownerId: { type: "string", format: "uuid" },
-        user_id: { type: "string", format: "uuid", nullable: true },
-        name: { type: "string" },
-        mobile_no: { type: "string" },
-        email: { type: "string", nullable: true },
+        user_id: { type: "string", format: "uuid" },
+        room_owner_user_id: { type: "string", format: "uuid" },
         portalEnabled: { type: "boolean" },
         recordState: { type: "string", enum: ["ACTIVE", "ARCHIVED"] },
+        aadhaar_address: { type: "string", nullable: true },
+        aadhaar_number: { type: "string", nullable: true },
         is_aadhaar_verified: { type: "boolean" },
+        aadhaar_image: { type: "string", nullable: true },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+        loginUser: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            name: { type: "string" },
+            email: { type: "string", nullable: true },
+            mobile_no: { type: "string" },
+            address: { type: "string", nullable: true },
+            dateOfBirth: {
+              type: "string",
+              format: "date-time",
+              nullable: true,
+            },
+            birthYear: { type: "integer", nullable: true },
+            gender: { type: "string", nullable: true },
+          },
+        },
       },
     },
     TenantMember: {
@@ -533,10 +729,67 @@ export const createSwaggerSpec = (
           type: "string",
           enum: ["ACTIVE", "CHECKED_OUT", "CANCELLED"],
         },
-        startsOn: { type: "string", format: "date" },
-        endsOn: { type: "string", format: "date", nullable: true },
-        currentRoom: { $ref: "#/components/schemas/Room" },
-        tenant: { $ref: "#/components/schemas/Tenant" },
+        startsOn: { type: "string", format: "date-time" },
+        endsOn: { type: "string", format: "date-time", nullable: true },
+        dueDay: { type: "integer", nullable: true },
+        checkedOutAt: { type: "string", format: "date-time", nullable: true },
+        checkoutReason: { type: "string", nullable: true },
+        currentMonthlyRent: {
+          type: "string",
+          nullable: true,
+          example: "999.00",
+        },
+        portalVisibility: { $ref: "#/components/schemas/PortalVisibility" },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+      },
+    },
+    PortalTenancy: {
+      type: "object",
+      properties: {
+        id: { type: "string", format: "uuid" },
+        status: { type: "string", enum: ["ACTIVE"] },
+        startsOn: { type: "string", format: "date-time" },
+        endsOn: { type: "string", format: "date-time", nullable: true },
+        dueDay: { type: "integer", nullable: true },
+        currentRoom: {
+          type: "object",
+          nullable: true,
+          properties: {
+            roomId: { type: "string", format: "uuid" },
+            roomNumber: { type: "string" },
+            floor: { type: "string", nullable: true },
+            propertyId: { type: "string", format: "uuid" },
+            propertyName: { type: "string" },
+            propertyAddressLine1: { type: "string" },
+            propertyCity: { type: "string", nullable: true },
+          },
+        },
+        currentMonthlyRent: {
+          type: "string",
+          nullable: true,
+          example: "999.00",
+        },
+        currentRentEffectiveFrom: {
+          type: "string",
+          format: "date-time",
+          nullable: true,
+        },
+        outstandingTotal: { type: "string", example: "12000.00" },
+        visibility: { $ref: "#/components/schemas/PortalVisibility" },
+        members: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", format: "uuid" },
+              name: { type: "string" },
+              relationship: { type: "string", nullable: true },
+              joinedOn: { type: "string", format: "date-time" },
+              leftOn: { type: "string", format: "date-time", nullable: true },
+            },
+          },
+        },
       },
     },
     UtilityConfig: {
@@ -587,8 +840,8 @@ export const createSwaggerSpec = (
         },
         description: { type: "string", nullable: true },
         amount: { type: "string", example: "12000.00" },
-        paidAmount: { type: "string", example: "5000.00" },
-        outstandingAmount: { type: "string", example: "7000.00" },
+        allocatedAmount: { type: "string", example: "5000.00" },
+        remainingAmount: { type: "string", example: "7000.00" },
       },
     },
     Invoice: {
@@ -604,6 +857,11 @@ export const createSwaggerSpec = (
         totalAmount: { type: "string", example: "12650.00" },
         paidAmount: { type: "string", example: "5000.00" },
         outstandingAmount: { type: "string", example: "7650.00" },
+        collectionStatus: {
+          type: "string",
+          enum: ["PAID", "PARTIAL", "UNPAID"],
+        },
+        isOverdue: { type: "boolean" },
         items: {
           type: "array",
           items: { $ref: "#/components/schemas/InvoiceItem" },
@@ -613,10 +871,11 @@ export const createSwaggerSpec = (
     PaymentAllocation: {
       type: "object",
       properties: {
-        id: { type: "string", format: "uuid" },
         paymentId: { type: "string", format: "uuid" },
+        invoiceId: { type: "string", format: "uuid" },
         invoiceItemId: { type: "string", format: "uuid" },
-        amount: { type: "string", example: "5000.00" },
+        amount: { type: "string", example: "12000.00" },
+        createdAt: { type: "string", format: "date-time" },
       },
     },
     Payment: {
@@ -656,16 +915,32 @@ export const createSwaggerSpec = (
     DepositLedger: {
       type: "object",
       properties: {
+        id: { type: "string", format: "uuid" },
         tenancyId: { type: "string", format: "uuid" },
-        receivedAmount: { type: "string" },
-        deductedAmount: { type: "string" },
-        adjustedAmount: { type: "string" },
-        refundedAmount: { type: "string" },
-        balanceHeld: { type: "string" },
-        settledAt: { type: "string", format: "date-time", nullable: true },
+        status: {
+          type: "string",
+          enum: ["HELD", "PARTIALLY_SETTLED", "SETTLED"],
+        },
+        totalReceived: { type: "string" },
+        totalDeducted: { type: "string" },
+        totalAdjusted: { type: "string" },
+        totalRefunded: { type: "string" },
+        heldBalance: { type: "string" },
         transactions: {
           type: "array",
           items: { $ref: "#/components/schemas/DepositTransaction" },
+        },
+        settlement: {
+          type: "object",
+          nullable: true,
+          properties: {
+            settledOn: { type: "string", format: "date-time" },
+            totalReceived: { type: "string" },
+            totalDeducted: { type: "string" },
+            totalAdjusted: { type: "string" },
+            totalRefunded: { type: "string" },
+            remarks: { type: "string", nullable: true },
+          },
         },
       },
     },
@@ -675,28 +950,58 @@ export const createSwaggerSpec = (
         id: { type: "string", format: "uuid" },
         actorId: { type: "string", format: "uuid", nullable: true },
         entityType: { type: "string" },
-        entityId: { type: "string" },
+        entityId: { type: "string", nullable: true },
         action: { type: "string" },
-        metadata: {
-          type: "object",
-          additionalProperties: true,
-          nullable: true,
-        },
+        oldValues: { nullable: true },
+        newValues: { nullable: true },
+        reason: { type: "string", nullable: true },
         createdAt: { type: "string", format: "date-time" },
       },
     },
     DashboardSummary: {
       type: "object",
       properties: {
-        propertiesCount: { type: "integer" },
-        totalRooms: { type: "integer" },
-        occupiedRooms: { type: "integer" },
-        vacantRooms: { type: "integer" },
-        activeTenancies: { type: "integer" },
-        monthlyBilled: { type: "string", example: "120000.00" },
-        monthlyCollected: { type: "string", example: "95000.00" },
-        overdueReceivables: { type: "string", example: "25000.00" },
-        securityDepositsHeld: { type: "string", example: "180000.00" },
+        ownerId: { type: "string", format: "uuid" },
+        asOfDate: { type: "string", format: "date-time" },
+        billingPeriod: {
+          type: "object",
+          properties: {
+            billingYear: { type: "integer" },
+            billingMonth: { type: "integer" },
+          },
+        },
+        properties: {
+          type: "object",
+          properties: {
+            active: { type: "integer" },
+            archived: { type: "integer" },
+          },
+        },
+        rooms: {
+          type: "object",
+          properties: {
+            totalActive: { type: "integer" },
+            occupied: { type: "integer" },
+            vacant: { type: "integer" },
+          },
+        },
+        tenancies: {
+          type: "object",
+          properties: {
+            active: { type: "integer" },
+          },
+        },
+        financials: {
+          type: "object",
+          properties: {
+            monthlyBilledAmount: { type: "string", example: "12000.00" },
+            monthlyCollectedAmount: { type: "string", example: "12000.00" },
+            totalOutstandingAmount: { type: "string", example: "12000.00" },
+            overdueReceivablesAmount: { type: "string", example: "12000.00" },
+            overdueInvoiceCount: { type: "integer" },
+            securityDepositsHeldAmount: { type: "string", example: "12000.00" },
+          },
+        },
       },
     },
     AccessRole: {
@@ -814,19 +1119,20 @@ export const createSwaggerSpec = (
       properties: {
         id: { type: "string", format: "uuid" },
         jobName: { type: "string" },
-        idempotencyKey: { type: "string" },
+        jobKey: { type: "string" },
         status: {
           type: "string",
           enum: ["RUNNING", "SUCCEEDED", "FAILED", "SKIPPED"],
         },
+        attempts: { type: "integer" },
         startedAt: { type: "string", format: "date-time" },
-        completedAt: { type: "string", format: "date-time", nullable: true },
+        finishedAt: { type: "string", format: "date-time", nullable: true },
         summary: {
           type: "object",
           additionalProperties: true,
           nullable: true,
         },
-        errorMessage: { type: "string", nullable: true },
+        error: { type: "string", nullable: true },
       },
     },
   };
@@ -835,10 +1141,14 @@ export const createSwaggerSpec = (
     "/api/health": {
       get: op("Health", "Check API health status", {
         public: true,
-        responseSchema: dataEnvelope({
+        responseSchema: {
           type: "object",
-          properties: { status: { type: "string", example: "ok" } },
-        }),
+          properties: {
+            success: { type: "boolean", example: true },
+            message: { type: "string" },
+            timestamp: { type: "string", format: "date-time" },
+          },
+        },
       }),
     },
 
@@ -849,11 +1159,7 @@ export const createSwaggerSpec = (
         requestBodyRef: "RegisterOwnerRequest",
         responseStatus: "201",
         responseSchema: dataEnvelope({
-          type: "object",
-          properties: {
-            token: { type: "string" },
-            user: { $ref: "#/components/schemas/UserSummary" },
-          },
+          $ref: "#/components/schemas/AuthSession",
         }),
       }),
     },
@@ -862,21 +1168,26 @@ export const createSwaggerSpec = (
         public: true,
         requestBodyRef: "LoginRequest",
         responseSchema: dataEnvelope({
-          type: "object",
-          properties: {
-            token: { type: "string" },
-            user: { $ref: "#/components/schemas/UserSummary" },
-          },
+          $ref: "#/components/schemas/AuthSession",
         }),
       }),
     },
     "/api/v1/auth/logout": {
-      post: op("Auth", "Logout current authenticated session"),
+      post: op("Auth", "Logout this device and revoke its refresh token", {
+        public: true,
+        description:
+          "Always succeeds. Identifies the session from the access token, or from an optional `refreshToken` body field when the access token has expired.",
+      }),
     },
     "/api/v1/auth/refresh": {
       post: op("Auth", "Refresh access & refresh JWT tokens", {
         public: true,
         requestBodyRef: "RefreshTokenRequest",
+        description:
+          "Each call returns a new refreshToken that replaces the one sent. Reusing a replaced token ends the session (a retry within 60 seconds is allowed).",
+        responseSchema: dataEnvelope({
+          $ref: "#/components/schemas/AuthSession",
+        }),
       }),
     },
     "/api/v1/auth/forgot-password": {
@@ -892,20 +1203,26 @@ export const createSwaggerSpec = (
       }),
     },
     "/api/v1/auth/change-password": {
-      post: op("Auth", "Change authenticated user password", {
+      post: op("Auth", "Change password and revoke all refresh tokens", {
         requestBodyRef: "ChangePasswordRequest",
       }),
     },
     "/api/v1/auth/me": {
       get: op("Auth", "Get authenticated user profile & permissions", {
-        responseSchema: wrappedObjectEnvelope("user", "UserSummary"),
+        responseSchema: dataEnvelope({
+          type: "object",
+          properties: {
+            user: { $ref: "#/components/schemas/UserSummary" },
+            permissions: { type: "array", items: { type: "string" } },
+          },
+        }),
       }),
     },
 
     // Module 2: Subscriptions & Admin
     "/api/v1/subscriptions/plans": {
       get: op("Subscriptions", "List active SaaS plans", {
-        responseSchema: listEnvelope("SubscriptionPlan", false),
+        responseSchema: wrappedListEnvelope("plans", "SubscriptionPlan"),
       }),
     },
     "/api/v1/subscriptions/me": {
@@ -915,7 +1232,8 @@ export const createSwaggerSpec = (
     },
     "/api/v1/subscriptions/payments": {
       get: op("Subscriptions", "List owner subscription payment submissions", {
-        responseSchema: listEnvelope("SubscriptionPayment", false),
+        parameters: paginationParams,
+        responseSchema: listEnvelope("SubscriptionPayment"),
       }),
       post: op("Subscriptions", "Submit manual payment for a paid plan", {
         requestBodyRef: "SubmitSubscriptionPaymentRequest",
@@ -925,13 +1243,14 @@ export const createSwaggerSpec = (
     },
     "/api/v1/admin/owners": {
       get: op("Admin", "List all property owners (SUPER_ADMIN)", {
-        responseSchema: listEnvelope("UserSummary"),
+        parameters: paginationParams,
+        responseSchema: listEnvelope("OwnerSummary"),
       }),
     },
     "/api/v1/admin/owners/{id}": {
       get: op("Admin", "Get owner detail (SUPER_ADMIN)", {
         parameters: [uuidParam("id", "Owner user ID")],
-        responseSchema: wrappedObjectEnvelope("owner", "UserSummary"),
+        responseSchema: wrappedObjectEnvelope("owner", "OwnerDetail"),
       }),
     },
     "/api/v1/admin/owners/{id}/subscriptions": {
@@ -945,7 +1264,7 @@ export const createSwaggerSpec = (
     "/api/v1/admin/subscription-payments": {
       get: op("Admin", "List pending/verified subscription payments", {
         parameters: zodToQueryParams(adminPaymentListQuerySchema),
-        responseSchema: listEnvelope("SubscriptionPayment"),
+        responseSchema: listEnvelope("AdminSubscriptionPayment"),
       }),
     },
     "/api/v1/admin/subscription-payments/{id}/verify": {
@@ -955,10 +1274,16 @@ export const createSwaggerSpec = (
         {
           parameters: [uuidParam("id", "Subscription payment ID")],
           requestBodyRef: "VerifySubscriptionPaymentRequest",
-          responseSchema: wrappedObjectEnvelope(
-            "payment",
-            "SubscriptionPayment"
-          ),
+          responseSchema: dataEnvelope({
+            type: "object",
+            properties: {
+              payment: { $ref: "#/components/schemas/SubscriptionPayment" },
+              subscription: {
+                allOf: [{ $ref: "#/components/schemas/Subscription" }],
+                nullable: true,
+              },
+            },
+          }),
         }
       ),
     },
@@ -995,7 +1320,12 @@ export const createSwaggerSpec = (
     "/api/v1/properties/{id}/electricity-rates": {
       get: op("Properties", "List property electricity rate history", {
         parameters: [uuidParam("id", "Property ID")],
-        responseSchema: listEnvelope("ElectricityRate", false),
+        responseSchema: wrappedListEnvelope("rates", "ElectricityRate", {
+          currentRate: {
+            allOf: [{ $ref: "#/components/schemas/ElectricityRate" }],
+            nullable: true,
+          },
+        }),
       }),
       post: op("Properties", "Add effective-dated electricity rate", {
         parameters: [uuidParam("id", "Property ID")],
@@ -1024,21 +1354,26 @@ export const createSwaggerSpec = (
         parameters: [uuidParam("propertyId", "Property ID")],
         requestBodyRef: "BulkCreateRoomsRequest",
         responseStatus: "201",
-        responseSchema: listEnvelope("Room", false),
+        responseSchema: wrappedListEnvelope("rooms", "Room", {
+          count: { type: "integer" },
+        }),
       }),
     },
     "/api/v1/room-categories": {
       get: op("Room Categories", "List owner room categories", {
         parameters: zodToQueryParams(roomCategoryListQuerySchema),
+        responseSchema: listEnvelope("RoomCategory"),
       }),
       post: op("Room Categories", "Create room category with default rent", {
         requestBodyRef: "CreateRoomCategoryRequest",
         responseStatus: "201",
+        responseSchema: wrappedObjectEnvelope("category", "RoomCategory"),
       }),
     },
     "/api/v1/room-categories/{id}": {
       get: op("Room Categories", "Get room category detail", {
         parameters: [uuidParam("id", "Room category ID")],
+        responseSchema: wrappedObjectEnvelope("category", "RoomCategory"),
       }),
       patch: op(
         "Room Categories",
@@ -1114,6 +1449,7 @@ export const createSwaggerSpec = (
         "Atomically bulk import existing tenants (JSON body or multipart .json file)",
         {
           requestBodyRef: "BulkImportTenantsRequest",
+          multipartFile: true,
           responseStatus: "201",
         }
       ),
@@ -1159,10 +1495,20 @@ export const createSwaggerSpec = (
         responseSchema: wrappedObjectEnvelope("tenancy", "Tenancy"),
       }),
     },
+    "/api/v1/tenancies/{id}/portal-visibility": {
+      patch: op("Tenancies", "Choose what the tenant app shows", {
+        parameters: [uuidParam("id", "Tenancy ID")],
+        requestBodyRef: "PortalVisibilityRequest",
+        responseSchema: wrappedObjectEnvelope(
+          "portalVisibility",
+          "PortalVisibility"
+        ),
+      }),
+    },
     "/api/v1/tenancies/{id}/members": {
       get: op("Tenancies", "List tenancy members", {
         parameters: [uuidParam("id", "Tenancy ID")],
-        responseSchema: listEnvelope("TenantMember", false),
+        responseSchema: wrappedListEnvelope("members", "TenantMember"),
       }),
       post: op("Tenancies", "Add member (enforces room maxResidents)", {
         parameters: [uuidParam("id", "Tenancy ID")],
@@ -1194,7 +1540,7 @@ export const createSwaggerSpec = (
     "/api/v1/tenancies/{id}/rent-terms": {
       get: op("Tenancies", "List rent revision history", {
         parameters: [uuidParam("id", "Tenancy ID")],
-        responseSchema: listEnvelope("RentTerm", false),
+        responseSchema: wrappedListEnvelope("rentTerms", "RentTerm"),
       }),
       post: op("Tenancies", "Create non-overlapping effective rent term", {
         parameters: [uuidParam("id", "Tenancy ID")],
@@ -1225,7 +1571,7 @@ export const createSwaggerSpec = (
     "/api/v1/rooms/{roomId}/utility-configs": {
       get: op("Utilities", "List room electricity/water configurations", {
         parameters: [uuidParam("roomId", "Room ID")],
-        responseSchema: listEnvelope("UtilityConfig", false),
+        responseSchema: wrappedListEnvelope("configs", "UtilityConfig"),
       }),
     },
     "/api/v1/rooms/{roomId}/utility-configs/{utilityType}": {
@@ -1266,7 +1612,7 @@ export const createSwaggerSpec = (
       post: op("Utilities", "Compute & snapshot monthly utility charge", {
         requestBodyRef: "CreateUtilityChargeRequest",
         responseStatus: "201",
-        responseSchema: wrappedObjectEnvelope("charge", "UtilityCharge"),
+        responseSchema: wrappedObjectEnvelope("utilityCharge", "UtilityCharge"),
       }),
     },
     "/api/v1/invoices": {
@@ -1370,7 +1716,7 @@ export const createSwaggerSpec = (
     // Module 6: Tenant Portal, Audit Logs, Dashboard & Super Admin RBAC
     "/api/v1/tenant/me/tenancy": {
       get: op("Tenant Portal", "Get primary tenant's active room & rent info", {
-        responseSchema: wrappedObjectEnvelope("tenancy", "Tenancy"),
+        responseSchema: wrappedObjectEnvelope("tenancy", "PortalTenancy"),
       }),
     },
     "/api/v1/tenant/me/invoices": {
@@ -1383,6 +1729,18 @@ export const createSwaggerSpec = (
       get: op("Tenant Portal", "Get ISSUED invoice details", {
         parameters: [uuidParam("id", "Invoice ID")],
         responseSchema: wrappedObjectEnvelope("invoice", "Invoice"),
+      }),
+    },
+    "/api/v1/tenant/me/invoices/{id}/pdf": {
+      get: op("Tenant Portal", "Download own ISSUED invoice PDF", {
+        parameters: [uuidParam("id", "Invoice ID")],
+        binaryContentType: "application/pdf",
+      }),
+    },
+    "/api/v1/tenant/me/payments/{id}/pdf": {
+      get: op("Tenant Portal", "Download own payment receipt PDF", {
+        parameters: [uuidParam("id", "Payment ID")],
+        binaryContentType: "application/pdf",
       }),
     },
     "/api/v1/tenant/me/payments": {
@@ -1414,7 +1772,7 @@ export const createSwaggerSpec = (
     "/api/v1/admin/roles": {
       get: op("Admin RBAC", "List access roles (SUPER_ADMIN)", {
         parameters: zodToQueryParams(roleListQuerySchema),
-        responseSchema: listEnvelope("AccessRole", false),
+        responseSchema: wrappedListEnvelope("roles", "AccessRole"),
       }),
       post: op("Admin RBAC", "Create custom access role (SUPER_ADMIN)", {
         requestBodyRef: "CreateAccessRoleRequest",

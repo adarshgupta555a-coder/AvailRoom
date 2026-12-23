@@ -10,6 +10,7 @@ import type {
 import { getBusinessDateUtc } from "../repositories/quotaHelper.js";
 import { parseUtcDate } from "../utils/intervals.js";
 import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
+import { renderInvoicePdf, renderPaymentReceiptPdf } from "./pdfRenderers.js";
 
 export interface TenantPortalServiceDeps {
   tenantPortalRepo: ITenantPortalRepository;
@@ -114,6 +115,25 @@ export const createTenantPortalService = (
       items,
       meta: buildPaginationMeta(total, pagination),
     };
+  },
+
+  async getInvoicePdf(userId: string, invoiceId: string): Promise<Buffer> {
+    return renderInvoicePdf(await this.getInvoiceDetail(userId, invoiceId));
+  },
+
+  async getPaymentReceiptPdf(
+    userId: string,
+    paymentId: string
+  ): Promise<Buffer> {
+    await assertPortalCapability(deps.rbacService, userId);
+    const payment = await deps.tenantPortalRepo.findPostedPayment(
+      userId,
+      paymentId
+    );
+    if (!payment) {
+      throw notFound("Payment not found");
+    }
+    return renderPaymentReceiptPdf({ ...payment, status: "POSTED" });
   },
 
   async getDeposit(userId: string): Promise<PortalDepositSummary> {

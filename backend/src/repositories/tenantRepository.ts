@@ -17,7 +17,9 @@ import {
   intervalsOverlap,
 } from "../utils/intervals.js";
 import { fromPaise, toPaise } from "../utils/money.js";
+import { buildMobileCandidates } from "../utils/mobile.js";
 import { runOwnerSerializedTransaction } from "./quotaHelper.js";
+import { revokeAllRefreshSessions } from "./userRepository.js";
 
 const loginUserSelect = {
   id: true,
@@ -440,7 +442,8 @@ export const createTenantRepository = (
   ): Promise<{ emailExists: boolean; mobileExists: boolean }> {
     const normalizedEmail = email?.trim().toLowerCase();
     const orFilters: Array<{ email?: string; mobile_no?: string }> = [];
-    if (mobile_no) orFilters.push({ mobile_no });
+    const mobileForms = mobile_no ? buildMobileCandidates(mobile_no) : [];
+    for (const form of mobileForms) orFilters.push({ mobile_no: form });
     if (normalizedEmail) orFilters.push({ email: normalizedEmail });
 
     if (orFilters.length === 0) {
@@ -459,9 +462,7 @@ export const createTenantRepository = (
       emailExists: normalizedEmail
         ? existing.some((u) => u.email?.toLowerCase() === normalizedEmail)
         : false,
-      mobileExists: mobile_no
-        ? existing.some((u) => u.mobile_no === mobile_no)
-        : false,
+      mobileExists: existing.some((u) => mobileForms.includes(u.mobile_no)),
     };
   },
 
@@ -605,6 +606,7 @@ export const createTenantRepository = (
           where: { id: existing.user_id },
           data: { password: data.passwordHash },
         });
+        await revokeAllRefreshSessions(tx, existing.user_id);
       }
 
       const updated = await tx.tenant.update({

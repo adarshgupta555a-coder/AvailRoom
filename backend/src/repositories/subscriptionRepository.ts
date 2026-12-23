@@ -5,6 +5,7 @@ import type {
   SubscriptionPaymentStatus,
 } from "../generated/prisma/client.js";
 import type {
+  AdminSubscriptionPaymentRecord,
   AssignSubscriptionRepoInput,
   CreatePendingPaymentData,
   ISubscriptionRepository,
@@ -209,11 +210,17 @@ export const createSubscriptionRepository = (
     status?: SubscriptionPaymentStatus | undefined;
     skip: number;
     take: number;
-  }): Promise<{ items: SubscriptionPaymentRecord[]; total: number }> {
+  }): Promise<{ items: AdminSubscriptionPaymentRecord[]; total: number }> {
     const where = filter.status ? { status: filter.status } : {};
     const [rows, total] = await Promise.all([
       prisma.subscriptionPayment.findMany({
         where,
+        include: {
+          owner: {
+            select: { id: true, name: true, email: true, mobile_no: true },
+          },
+          requestedPlan: { select: { id: true, name: true, price: true } },
+        },
         orderBy: { createdAt: "desc" },
         skip: filter.skip,
         take: filter.take,
@@ -222,7 +229,15 @@ export const createSubscriptionRepository = (
     ]);
 
     return {
-      items: rows.map(toSubscriptionPaymentRecord),
+      items: rows.map((row) => ({
+        ...toSubscriptionPaymentRecord(row),
+        owner: row.owner,
+        plan: {
+          id: row.requestedPlan.id,
+          name: row.requestedPlan.name,
+          price: row.requestedPlan.price?.toFixed(2) ?? null,
+        },
+      })),
       total,
     };
   },

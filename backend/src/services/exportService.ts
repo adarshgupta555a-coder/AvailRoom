@@ -1,5 +1,4 @@
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
 import { notFound } from "../errors/appError.js";
 import type { IDepositRepository } from "../interfaces/deposit.js";
 import type { IExpenseRepository } from "../interfaces/expense.js";
@@ -13,6 +12,12 @@ import type {
 import { getBusinessDateUtc } from "../repositories/quotaHelper.js";
 import { parseUtcDate } from "../utils/intervals.js";
 import { formatInrAscii } from "../utils/money.js";
+import {
+  buildPdfBuffer,
+  fmtDate,
+  renderInvoicePdf,
+  renderPaymentReceiptPdf,
+} from "./pdfRenderers.js";
 
 export interface ExportServiceDeps {
   invoiceRepo: IInvoiceRepository;
@@ -21,21 +26,6 @@ export interface ExportServiceDeps {
   expenseRepo: IExpenseRepository;
   reportService: IFinancialReportService;
 }
-
-const fmtDate = (d: Date): string => d.toISOString().slice(0, 10);
-
-const buildPdfBuffer = (
-  render: (doc: InstanceType<typeof PDFDocument>) => void
-): Promise<Buffer> =>
-  new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 50 });
-    const chunks: Buffer[] = [];
-    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
-    render(doc);
-    doc.end();
-  });
 
 const writeWorkbookBuffer = async (
   workbook: ExcelJS.Workbook
@@ -60,35 +50,7 @@ export const createExportService = (
       throw notFound("Invoice not found");
     }
 
-    return buildPdfBuffer((doc) => {
-      doc.fontSize(18).text("AVAIL RENT - TAX / RENT INVOICE");
-      doc.moveDown(0.5);
-      doc.fontSize(10);
-      doc.text(`Invoice ID: ${invoice.id}`);
-      doc.text(`Tenancy ID: ${invoice.tenancyId}`);
-      doc.text(
-        `Billing Period: ${invoice.billingYear}-${String(invoice.billingMonth).padStart(2, "0")}`
-      );
-      doc.text(`Status: ${invoice.status} (${invoice.collectionStatus})`);
-      doc.text(`Issue Date: ${fmtDate(invoice.issueDate)}`);
-      doc.text(`Due Date: ${fmtDate(invoice.dueDate)}`);
-      doc.moveDown();
-
-      doc.fontSize(12).text("Line Items", { underline: true });
-      doc.moveDown(0.3);
-      doc.fontSize(10);
-      for (const item of invoice.items) {
-        doc.text(
-          `${item.type}${item.description ? ` - ${item.description}` : ""}: Amount ${formatInrAscii(item.amount)} | Paid ${formatInrAscii(item.allocatedAmount)} | Due ${formatInrAscii(item.remainingAmount)}`
-        );
-      }
-
-      doc.moveDown();
-      doc.fontSize(11);
-      doc.text(`Total Amount: ${formatInrAscii(invoice.totalAmount)}`);
-      doc.text(`Paid Amount: ${formatInrAscii(invoice.paidAmount)}`);
-      doc.text(`Outstanding Due: ${formatInrAscii(invoice.outstandingAmount)}`);
-    });
+    return renderInvoicePdf(invoice);
   },
 
   async exportPaymentReceiptPdf(
@@ -100,33 +62,7 @@ export const createExportService = (
       throw notFound("Payment not found");
     }
 
-    return buildPdfBuffer((doc) => {
-      doc.fontSize(18).text("AVAIL RENT - PAYMENT RECEIPT");
-      doc.moveDown(0.5);
-      doc.fontSize(10);
-      doc.text(`Receipt / Payment ID: ${payment.id}`);
-      doc.text(`Tenancy ID: ${payment.tenancyId}`);
-      doc.text(`Payment Date: ${fmtDate(payment.paidOn)}`);
-      doc.text(`Method: ${payment.method}`);
-      doc.text(`Status: ${payment.status}`);
-      if (payment.reference) doc.text(`Reference: ${payment.reference}`);
-      if (payment.reversalReason) {
-        doc.text(`Reversal Reason: ${payment.reversalReason}`);
-      }
-      doc.moveDown();
-
-      doc.fontSize(12).text("Allocations", { underline: true });
-      doc.moveDown(0.3);
-      doc.fontSize(10);
-      for (const alloc of payment.allocations) {
-        doc.text(
-          `Invoice ${alloc.invoiceId} | Item ${alloc.invoiceItemId}: ${formatInrAscii(alloc.amount)}`
-        );
-      }
-
-      doc.moveDown();
-      doc.fontSize(12).text(`Total Payment: ${formatInrAscii(payment.amount)}`);
-    });
+    return renderPaymentReceiptPdf(payment);
   },
 
   async exportDepositStatementPdf(

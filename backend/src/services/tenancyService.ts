@@ -11,12 +11,14 @@ import type {
   CreateTenancyInput,
   ITenancyRepository,
   ITenancyService,
+  PortalVisibility,
   RentTermRecord,
   TenancyDetail,
   TenantMemberRecord,
   TransferResult,
   TransferRoomInput,
   UpdateMemberInput,
+  UpdatePortalVisibilityInput,
 } from "../interfaces/tenancy.js";
 import { parseUtcDate } from "../utils/intervals.js";
 import { dispatchSafely } from "../utils/notify.js";
@@ -232,6 +234,28 @@ export const createTenancyService = (
     });
 
     return updated;
+  },
+
+  async updatePortalVisibility(
+    ownerId: string,
+    tenancyId: string,
+    input: UpdatePortalVisibilityInput
+  ): Promise<PortalVisibility> {
+    const visibility = await deps.tenancyRepo.updatePortalVisibilityForOwner(
+      tenancyId,
+      ownerId,
+      input
+    );
+
+    await deps.auditService.record({
+      actorId: ownerId,
+      action: "UPDATE",
+      entityType: "TENANCY_PORTAL_VISIBILITY",
+      entityId: tenancyId,
+      newValues: { ...visibility },
+    });
+
+    return visibility;
   },
 
   async markMemberLeft(

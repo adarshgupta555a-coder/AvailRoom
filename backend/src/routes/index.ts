@@ -78,7 +78,9 @@ export interface AppRoutesDeps {
   requirePermission: (code: string) => RequestHandler;
   requireAnyPermission: (codes: readonly string[]) => RequestHandler;
   apiPort?: number | undefined;
+  optionalAuthenticate: RequestHandler;
   authRateLimiter?: RequestHandler | undefined;
+  refreshRateLimiter?: RequestHandler | undefined;
   extraRoutes?: readonly RouteMount[] | undefined;
 }
 
@@ -106,7 +108,9 @@ export const createAppRoutes = (deps: AppRoutesDeps): RouteMount[] => [
     router: createAuthRouter({
       authController: deps.authController,
       authenticate: deps.authenticate,
+      optionalAuthenticate: deps.optionalAuthenticate,
       authRateLimiter: deps.authRateLimiter,
+      refreshRateLimiter: deps.refreshRateLimiter,
     }),
   },
   {

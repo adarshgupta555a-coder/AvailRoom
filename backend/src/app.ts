@@ -56,8 +56,8 @@ export const createApp = (deps: AppDeps): Application => {
     })
   );
   app.use(cookieParser());
-  app.use(express.json({ limit: "10kb" }));
-  app.use(express.urlencoded({ extended: true, limit: "10kb" }));
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
   app.use(
     "/uploads",
     (_req, res, next) => {

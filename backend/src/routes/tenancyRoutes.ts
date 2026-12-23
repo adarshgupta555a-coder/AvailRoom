@@ -33,6 +33,12 @@ export const createTenancyRouter = (deps: TenancyRouterDeps): Router => {
     deps.tenancyController.getTenancy
   );
 
+  router.patch(
+    "/:id/portal-visibility",
+    deps.requirePermission("tenancy.update"),
+    deps.tenancyController.updatePortalVisibility
+  );
+
   // Members
   router.get(
     "/:id/members",

@@ -1,10 +1,6 @@
 import { z } from "zod";
+import { mobileSchema } from "../utils/mobile.js";
 import { initialMemberSchema } from "./tenancyValidator.js";
-
-const mobileSchema = z
-  .string()
-  .trim()
-  .regex(/^\+?[1-9]\d{9,14}$/, "Valid mobile number is required");
 
 const moneyStringSchema = z
   .string()
@@ -42,7 +38,7 @@ export const createTenantSchema = z
       .trim()
       .min(2, "Tenant name must be at least 2 characters")
       .max(120),
-    mobile_no: mobileSchema,
+    mobile_no: mobileSchema(),
     email: z
       .string()
       .trim()
@@ -121,7 +117,7 @@ export const createTenantSchema = z
 export const updateTenantSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
-    mobile_no: mobileSchema,
+    mobile_no: mobileSchema(),
     email: z.string().trim().email().toLowerCase().nullable(),
     address: z.string().trim().max(300).nullable(),
     dateOfBirth: z.string().date().nullable(),
@@ -163,7 +159,7 @@ export const tenantListQuerySchema = z.object({
 export const bulkImportTenantItemSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
-    mobile_no: mobileSchema,
+    mobile_no: mobileSchema(),
     email: z.string().trim().email().toLowerCase().nullable().optional(),
     password: z.string().min(8).max(128).optional(),
     portalEnabled: z.boolean().default(false),

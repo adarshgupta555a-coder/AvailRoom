@@ -8,6 +8,7 @@ import type {
   Roles,
   TenancyStatus,
 } from "../src/generated/prisma/client.js";
+import { createRefreshSessionMock } from "./helpers/refreshSessionMock.js";
 
 const OWNER_A = "00000000-0000-4000-8000-000000000011";
 const OWNER_B = "00000000-0000-4000-8000-000000000012";
@@ -198,8 +199,10 @@ const createModule4MockPrisma = () => {
 
   let txChain = Promise.resolve();
 
+  const refreshSession = createRefreshSessionMock();
   const makeClient = (s: Store) => ({
     $executeRaw: vi.fn(async () => 1),
+    refreshSession,
     user: {
       findUnique: vi.fn(
         async ({ where }: { where: { id: string } }) =>

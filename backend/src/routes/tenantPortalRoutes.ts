@@ -25,7 +25,15 @@ export const createTenantPortalRouter = (
   router.get("/tenancy", deps.tenantPortalController.getActiveTenancy);
   router.get("/invoices", deps.tenantPortalController.listInvoices);
   router.get("/invoices/:id", deps.tenantPortalController.getInvoiceDetail);
+  router.get(
+    "/invoices/:id/pdf",
+    deps.tenantPortalController.downloadInvoicePdf
+  );
   router.get("/payments", deps.tenantPortalController.listPayments);
+  router.get(
+    "/payments/:id/pdf",
+    deps.tenantPortalController.downloadPaymentReceiptPdf
+  );
   router.get("/deposit", deps.tenantPortalController.getDeposit);
 
   return router;

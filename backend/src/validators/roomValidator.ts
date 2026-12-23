@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordStateFilterSchema } from "./propertyValidator.js";
 
 const askedRentSchema = z
   .string()
@@ -124,7 +125,7 @@ export const propertyIdParamSchema = z.object({
 export const roomListQuerySchema = z.object({
   propertyId: z.string().uuid().optional(),
   categoryId: z.string().uuid().optional(),
-  recordState: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
+  recordState: recordStateFilterSchema,
   occupancyStatus: z.enum(["OCCUPIED", "VACANT"]).optional(),
   status: z.enum(["OCCUPIED", "VACANT"]).optional(),
   page: z.coerce.number().int().positive().optional(),

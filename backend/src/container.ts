@@ -61,6 +61,7 @@ import {
 import {
   createAuthMiddleware,
   createJwtTokenService,
+  createOptionalAuthMiddleware,
 } from "./middlewares/authMiddleware.js";
 import {
   createRequireAnyPermission,
@@ -69,6 +70,8 @@ import {
 import {
   createAuthRateLimiter,
   createRateLimiter,
+  createRefreshRateLimiter,
+  REFRESH_PATH,
 } from "./middlewares/rateLimiter.js";
 import { createAdminRepository } from "./repositories/adminRepository.js";
 import {
@@ -85,6 +88,7 @@ import { createPaymentRepository } from "./repositories/paymentRepository.js";
 import { createPropertyRepository } from "./repositories/propertyRepository.js";
 import { createRbacAdminRepository } from "./repositories/rbacAdminRepository.js";
 import { createRbacRepository } from "./repositories/rbacRepository.js";
+import { createRefreshSessionRepository } from "./repositories/refreshSessionRepository.js";
 import { createFinancialReportRepository } from "./repositories/reportRepository.js";
 import { createRoomCategoryRepository } from "./repositories/roomCategoryRepository.js";
 import { createRoomRepository } from "./repositories/roomRepository.js";
@@ -197,12 +201,17 @@ export const createContainer = (
 
   // Core security utilities
   const passwordHasher = createPasswordHasher();
-  const tokenService = createJwtTokenService(env.jwtSecret, env.jwtExpiresIn);
+  const tokenService = createJwtTokenService(
+    env.jwtSecret,
+    env.jwtExpiresIn,
+    env.jwtRefreshSecret
+  );
 
   // Repositories (DAL)
   const auditRepo = createAuditRepository(prisma);
   const rbacRepo = createRbacRepository(prisma);
   const userRepo = createUserRepository(prisma);
+  const refreshSessionRepo = createRefreshSessionRepository(prisma);
   const subscriptionRepo = createSubscriptionRepository(prisma);
   const adminRepo = createAdminRepository(prisma);
   const propertyRepo = createPropertyRepository(prisma);
@@ -276,6 +285,7 @@ export const createContainer = (
     : undefined;
   const authService = createAuthService({
     userRepo,
+    refreshSessionRepo,
     passwordHasher,
     tokenService,
     rbacService,
@@ -399,10 +409,14 @@ export const createContainer = (
   const rateLimiter = createRateLimiter({
     windowMs: env.rateLimitWindowMs,
     max: env.rateLimitMax,
+    skip: (req) => req.originalUrl.split("?")[0] === REFRESH_PATH,
   });
   const authRateLimiter = overrides.disableAuthRateLimiter
     ? undefined
     : createAuthRateLimiter();
+  const refreshRateLimiter = overrides.disableAuthRateLimiter
+    ? undefined
+    : createRefreshRateLimiter();
 
   // Controllers & Routes
   const authController = createAuthController({
@@ -503,7 +517,9 @@ export const createContainer = (
     requirePermission,
     requireAnyPermission,
     apiPort: env.port,
+    optionalAuthenticate: createOptionalAuthMiddleware(tokenService.verify),
     authRateLimiter,
+    refreshRateLimiter,
     extraRoutes: overrides.routes,
   });
 

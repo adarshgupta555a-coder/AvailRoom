@@ -298,6 +298,11 @@ const createModule8TestEnv = (opts?: { failEmailInitially?: boolean }) => {
               ? { overdueReminderDays: pref.overdueReminderDays }
               : null,
           },
+          owner: {
+            notificationPref:
+              store.preferences.find((p) => p.userId === tenancy.ownerId) ??
+              null,
+          },
         },
         rentTerms: store.rentTerms.filter((rt) => rt.tenancyId === tenancy.id),
       },

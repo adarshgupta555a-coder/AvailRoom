@@ -70,6 +70,16 @@ export interface ActiveRentTermSummary {
   effectiveTo: Date | null;
 }
 
+export interface PortalVisibility {
+  showOutstanding: boolean;
+  showDeposit: boolean;
+  showDueDates: boolean;
+}
+
+export type UpdatePortalVisibilityInput = {
+  [K in keyof PortalVisibility]?: boolean | undefined;
+};
+
 export interface TenancyRecord {
   id: string;
   tenantId: string;
@@ -80,6 +90,7 @@ export interface TenancyRecord {
   status: TenancyStatus;
   checkedOutAt: Date | null;
   checkoutReason: string | null;
+  portalVisibility: PortalVisibility;
   currentMonthlyRent?: string | null | undefined;
   activeRentTerm?: ActiveRentTermSummary | null | undefined;
   createdAt: Date;
@@ -276,6 +287,11 @@ export interface ITenancyRepository {
     ownerId: string,
     leftOn: Date
   ): Promise<TenantMemberRecord>;
+  updatePortalVisibilityForOwner(
+    tenancyId: string,
+    ownerId: string,
+    input: UpdatePortalVisibilityInput
+  ): Promise<PortalVisibility>;
   listRentTermsForOwner(
     tenancyId: string,
     ownerId: string
@@ -339,6 +355,11 @@ export interface ITenancyService {
     memberId: string,
     leftOn: string
   ): Promise<TenantMemberRecord>;
+  updatePortalVisibility(
+    ownerId: string,
+    tenancyId: string,
+    input: UpdatePortalVisibilityInput
+  ): Promise<PortalVisibility>;
   listRentTerms(ownerId: string, tenancyId: string): Promise<RentTermRecord[]>;
   createRentTerm(
     ownerId: string,

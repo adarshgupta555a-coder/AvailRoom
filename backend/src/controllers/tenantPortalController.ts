@@ -17,6 +17,8 @@ export interface TenantPortalController {
   listInvoices: RequestHandler;
   getInvoiceDetail: RequestHandler;
   listPayments: RequestHandler;
+  downloadInvoicePdf: RequestHandler;
+  downloadPaymentReceiptPdf: RequestHandler;
   getDeposit: RequestHandler;
 }
 
@@ -80,6 +82,38 @@ export const createTenantPortalController = (
       data: result.items,
       meta: result.meta,
     });
+  }),
+
+  downloadInvoicePdf: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const { id } = uuidParamSchema.parse(req.params);
+    const buffer = await deps.tenantPortalService.getInvoicePdf(
+      req.user.id,
+      id
+    );
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="invoice-${id}.pdf"`
+    );
+    res.status(200).send(buffer);
+  }),
+
+  downloadPaymentReceiptPdf: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const { id } = uuidParamSchema.parse(req.params);
+    const buffer = await deps.tenantPortalService.getPaymentReceiptPdf(
+      req.user.id,
+      id
+    );
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="receipt-${id}.pdf"`
+    );
+    res.status(200).send(buffer);
   }),
 
   getDeposit: asyncHandler(async (req, res) => {

@@ -4,6 +4,7 @@ import { createLogger } from "../src/config/logger.js";
 import { createContainer } from "../src/container.js";
 import type { PrismaClient, Roles } from "../src/generated/prisma/client.js";
 import { createPasswordHasher } from "../src/utils/password.js";
+import { createRefreshSessionMock } from "./helpers/refreshSessionMock.js";
 
 interface StoredUser {
   id: string;
@@ -95,6 +96,7 @@ const createInMemoryPrisma = (initialUsers: StoredUser[] = []) => {
         }
       ),
     },
+    refreshSession: createRefreshSessionMock(),
     accessRole: {
       findUnique: vi.fn(async () => ({
         id: "role-owner-default",

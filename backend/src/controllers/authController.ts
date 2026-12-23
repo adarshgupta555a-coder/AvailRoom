@@ -129,9 +129,12 @@ export const createAuthController = (
     }),
 
     logout: asyncHandler(async (req, res) => {
-      if (req.user) {
-        await deps.authService.logout(req.user.id);
-      }
+      const body = refreshTokenSchema.safeParse(req.body ?? {});
+      await deps.authService.logout({
+        userId: req.user?.id,
+        sessionId: req.user?.sessionId,
+        refreshToken: body.success ? body.data.refreshToken : undefined,
+      });
 
       res.clearCookie(AUTH_COOKIE_NAME, {
         httpOnly: true,

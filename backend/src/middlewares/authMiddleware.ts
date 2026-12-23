@@ -1,9 +1,11 @@
+import { createHmac } from "node:crypto";
 import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import { forbidden, unauthorized } from "../errors/appError.js";
 import type { Roles } from "../generated/prisma/enums.js";
 import type {
   AuthUser,
+  RefreshTokenClaims,
   TokenService,
   TokenVerifier,
 } from "../interfaces/security.js";
@@ -28,6 +30,9 @@ export const createJwtVerifier = (secret: string): TokenVerifier => {
     if (typeof decoded === "string" || typeof decoded.sub !== "string") {
       throw new AppJwtError("Invalid token payload");
     }
+    if (decoded.tokenType !== "access") {
+      throw new AppJwtError("Invalid token type");
+    }
 
     const role = decoded.role as Roles;
     if (!VALID_ROLES.has(role)) {
@@ -40,72 +45,68 @@ export const createJwtVerifier = (secret: string): TokenVerifier => {
       ...(typeof decoded.ownerId === "string"
         ? { ownerId: decoded.ownerId }
         : {}),
+      ...(typeof decoded.sid === "string" ? { sessionId: decoded.sid } : {}),
     };
   };
 };
 
+export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+/** Used when JWT_REFRESH_SECRET is unset, so the two token types never share a key. */
+const deriveRefreshSecret = (secret: string): string =>
+  createHmac("sha256", secret).update("availrent:refresh-token").digest("hex");
+
 /**
- * Factory function creating a JWT TokenService (`sign` + `verify`).
+ * Factory function creating a JWT TokenService with separately keyed access and refresh tokens.
  */
 export const createJwtTokenService = (
   secret: string,
   expiresIn = "1d",
-  refreshExpiresIn = "30d"
-): TokenService => {
-  const verify = createJwtVerifier(secret);
+  refreshSecret = deriveRefreshSecret(secret)
+): TokenService => ({
+  sign(payload: AuthUser): string {
+    const claims: Record<string, unknown> = {
+      role: payload.role,
+      tokenType: "access",
+      ...(payload.ownerId !== undefined ? { ownerId: payload.ownerId } : {}),
+      ...(payload.sessionId !== undefined ? { sid: payload.sessionId } : {}),
+    };
 
-  return {
-    sign(payload: AuthUser): string {
-      const claims: Record<string, unknown> = {
-        role: payload.role,
-        ...(payload.ownerId !== undefined ? { ownerId: payload.ownerId } : {}),
-      };
-
-      return jwt.sign(claims, secret, {
-        subject: payload.id,
-        expiresIn: expiresIn as NonNullable<jwt.SignOptions["expiresIn"]>,
-      });
-    },
-    verify,
-    signRefresh(payload: AuthUser): string {
-      const claims: Record<string, unknown> = {
-        role: payload.role,
-        tokenType: "refresh",
-        ...(payload.ownerId !== undefined ? { ownerId: payload.ownerId } : {}),
-      };
-
-      return jwt.sign(claims, secret, {
-        subject: payload.id,
-        expiresIn: refreshExpiresIn as NonNullable<
-          jwt.SignOptions["expiresIn"]
-        >,
-      });
-    },
-    verifyRefresh(token: string): AuthUser {
-      const decoded = jwt.verify(token, secret);
-      if (
-        typeof decoded === "string" ||
-        typeof decoded.sub !== "string" ||
-        decoded.tokenType !== "refresh"
-      ) {
-        throw new AppJwtError("Invalid refresh token");
+    return jwt.sign(claims, secret, {
+      subject: payload.id,
+      expiresIn: expiresIn as NonNullable<jwt.SignOptions["expiresIn"]>,
+    });
+  },
+  verify: createJwtVerifier(secret),
+  signRefresh(claims: RefreshTokenClaims): string {
+    return jwt.sign(
+      { tokenType: "refresh", sid: claims.sessionId },
+      refreshSecret,
+      {
+        subject: claims.userId,
+        jwtid: claims.tokenId,
+        expiresIn: REFRESH_TOKEN_TTL_SECONDS,
       }
-
-      const role = decoded.role as Roles;
-      if (!VALID_ROLES.has(role)) {
-        throw new AppJwtError("Invalid token role");
-      }
-
-      return {
-        id: decoded.sub,
-        role,
-        ...(typeof decoded.ownerId === "string"
-          ? { ownerId: decoded.ownerId }
-          : {}),
-      };
-    },
-  };
-};
+    );
+  },
+  verifyRefresh(token: string): RefreshTokenClaims {
+    const decoded = jwt.verify(token, refreshSecret);
+    if (
+      typeof decoded === "string" ||
+      decoded.tokenType !== "refresh" ||
+      typeof decoded.sub !== "string" ||
+      typeof decoded.sid !== "string" ||
+      typeof decoded.jti !== "string"
+    ) {
+      throw new AppJwtError("Invalid refresh token");
+    }
+    return {
+      userId: decoded.sub,
+      sessionId: decoded.sid,
+      tokenId: decoded.jti,
+    };
+  },
+});
 
 const extractToken = (req: Parameters<RequestHandler>[0]): string | null => {
   const auth = req.headers.authorization;
@@ -148,6 +149,25 @@ export const createAuthMiddleware = (
     }
 
     req.user = user;
+    next();
+  });
+
+/**
+ * Sets `req.user` when a valid token is present and never rejects the request.
+ * Used by logout, which must succeed even with an expired token.
+ */
+export const createOptionalAuthMiddleware = (
+  verifyToken: TokenVerifier
+): RequestHandler =>
+  asyncHandler(async (req, _res, next) => {
+    const token = extractToken(req);
+    if (token) {
+      try {
+        req.user = await verifyToken(token);
+      } catch {
+        req.user = undefined;
+      }
+    }
     next();
   });
 

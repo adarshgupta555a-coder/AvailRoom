@@ -73,6 +73,30 @@ export interface IUserRepository {
   ): Promise<string | null>;
 }
 
+export interface IRefreshSessionRepository {
+  create(input: {
+    sessionId: string;
+    userId: string;
+    tokenId: string;
+    expiresAt: Date;
+  }): Promise<void>;
+  /** Returns the token id now valid for the session, or null if it is unusable. */
+  rotate(input: {
+    sessionId: string;
+    userId: string;
+    tokenId: string;
+    nextTokenId: string;
+    expiresAt: Date;
+  }): Promise<string | null>;
+  revoke(sessionId: string, userId: string): Promise<void>;
+}
+
+export interface LogoutInput {
+  userId?: string | undefined;
+  sessionId?: string | undefined;
+  refreshToken?: string | undefined;
+}
+
 export interface IAuthService {
   registerOwner(input: RegisterOwnerInput): Promise<AuthResult>;
   login(input: LoginInput): Promise<AuthResult>;
@@ -85,5 +109,5 @@ export interface IAuthService {
   forgotPassword?(identifier: string): Promise<{ requested: true }>;
   resetPassword?(token: string, newPassword: string): Promise<void>;
   getMe(userId: string): Promise<MeResult>;
-  logout(userId: string): Promise<void>;
+  logout(input: LogoutInput): Promise<void>;
 }

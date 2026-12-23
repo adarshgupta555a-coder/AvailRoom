@@ -9,6 +9,7 @@ const envSchema = z.object({
   CLIENT_URL: z.string().min(1).default("http://localhost:3000"),
   DATABASE_URL: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(16).optional(),
+  JWT_REFRESH_SECRET: z.string().min(16).optional(),
   JWT_EXPIRES_IN: z.string().min(1).default("1d"),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
@@ -42,6 +43,7 @@ export interface EnvConfig {
   clientUrl: string;
   databaseUrl?: string | undefined;
   jwtSecret: string;
+  jwtRefreshSecret?: string | undefined;
   jwtExpiresIn: string;
   jwtSecretIsEphemeral: boolean;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
@@ -91,6 +93,7 @@ export const createEnvConfig = (
     clientUrl: parsed.CLIENT_URL,
     databaseUrl: parsed.DATABASE_URL,
     jwtSecret: parsed.JWT_SECRET ?? randomBytes(32).toString("hex"),
+    jwtRefreshSecret: parsed.JWT_REFRESH_SECRET,
     jwtExpiresIn: parsed.JWT_EXPIRES_IN,
     jwtSecretIsEphemeral: !parsed.JWT_SECRET,
     logLevel: parsed.LOG_LEVEL ?? defaultLogLevel,
