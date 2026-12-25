@@ -10,7 +10,9 @@ import type {
   InvoiceDetail,
   InvoiceItemDetail,
   InvoiceSummary,
+  UnpaidPart,
 } from "../interfaces/invoice.js";
+import { resolveInvoiceDueDate } from "../utils/dueDate.js";
 import { intervalsOverlap } from "../utils/intervals.js";
 import {
   computeProratedRentPaise,
@@ -226,6 +228,148 @@ export const createInvoiceRepository = (
     return row ? buildInvoiceDetail(row, asOfDate) : null;
   },
 
+  async listCandidatesForMonth(filter) {
+    const { billingYear, billingMonth } = filter;
+    const monthStart = new Date(Date.UTC(billingYear, billingMonth - 1, 1));
+    const monthEnd = new Date(Date.UTC(billingYear, billingMonth, 1));
+    const inMonth = {
+      startsOn: { lt: monthEnd },
+      OR: [{ endsOn: null }, { endsOn: { gt: monthStart } }],
+    };
+
+    const rows = await prisma.tenancy.findMany({
+      where: {
+        ownerId: filter.ownerId,
+        status: "ACTIVE",
+        ...(filter.dueDay !== undefined ? { dueDay: filter.dueDay } : {}),
+        ...(filter.tenancyIds ? { id: { in: filter.tenancyIds } } : {}),
+        ...inMonth,
+      },
+      select: {
+        id: true,
+        dueDay: true,
+        tenant: {
+          select: { loginUser: { select: { name: true, mobile_no: true } } },
+        },
+        rentTerms: {
+          where: { effectiveFrom: { lt: monthEnd } },
+          select: { monthlyRent: true },
+          orderBy: { effectiveFrom: "desc" },
+          take: 1,
+        },
+        invoices: {
+          where: { billingYear, billingMonth },
+          select: { id: true },
+        },
+        utilityCharges: {
+          where: { billingYear, billingMonth },
+          select: { roomId: true, utilityType: true },
+        },
+        occupancies: {
+          where: inMonth,
+          select: {
+            roomId: true,
+            room: {
+              select: {
+                number: true,
+                utilityConfigs: {
+                  where: { billingMode: { not: "DISABLED" } },
+                  select: { utilityType: true },
+                },
+              },
+            },
+          },
+          orderBy: { startsOn: "asc" },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    return rows.map((row) => {
+      const missing = row.occupancies.flatMap((occ) =>
+        occ.room.utilityConfigs
+          .map((config) => config.utilityType)
+          .filter(
+            (type) =>
+              !row.utilityCharges.some(
+                (c) => c.roomId === occ.roomId && c.utilityType === type
+              )
+          )
+      );
+      return {
+        tenancyId: row.id,
+        tenantName: row.tenant.loginUser.name,
+        mobile_no: row.tenant.loginUser.mobile_no,
+        roomNumbers: [...new Set(row.occupancies.map((o) => o.room.number))],
+        dueDay: row.dueDay,
+        monthlyRent: row.rentTerms[0]?.monthlyRent.toFixed(2) ?? null,
+        alreadyInvoiced: row.invoices.length > 0,
+        hasUtilities: missing.length > 0 || row.utilityCharges.length > 0,
+        missingUtilities: [...new Set(missing)],
+      };
+    });
+  },
+
+  async listUnpaidWithTenant(ownerId, asOfDate) {
+    const rows = await prisma.invoice.findMany({
+      where: { tenancy: { ownerId }, status: { in: ["DRAFT", "ISSUED"] } },
+      include: {
+        items: {
+          include: {
+            paymentAllocations: {
+              select: { amount: true, payment: { select: { status: true } } },
+            },
+          },
+        },
+        tenancy: {
+          select: {
+            tenant: {
+              select: {
+                loginUser: { select: { name: true, mobile_no: true } },
+              },
+            },
+            occupancies: {
+              select: { room: { select: { number: true } } },
+              orderBy: { startsOn: "desc" },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+
+    return rows
+      .map((row) => {
+        const detail = buildInvoiceDetail(row, asOfDate);
+        const unpaid: Record<UnpaidPart, number> = {
+          RENT: 0,
+          UTILITY: 0,
+          OTHER: 0,
+        };
+        for (const item of detail.items) {
+          const part =
+            item.type === "RENT"
+              ? "RENT"
+              : item.type === "ELECTRICITY" || item.type === "WATER"
+                ? "UTILITY"
+                : "OTHER";
+          unpaid[part] += toPaise(item.remainingAmount);
+        }
+        return {
+          tenantName: row.tenancy.tenant.loginUser.name,
+          mobile_no: row.tenancy.tenant.loginUser.mobile_no,
+          roomNumbers: row.tenancy.occupancies.map((o) => o.room.number),
+          rentOutstanding: fromPaise(unpaid.RENT),
+          utilityOutstanding: fromPaise(unpaid.UTILITY),
+          unpaidParts: (["RENT", "UTILITY", "OTHER"] as const).filter(
+            (part) => unpaid[part] > 0
+          ),
+          invoice: toSummary(detail),
+        };
+      })
+      .filter((row) => row.invoice.collectionStatus !== "PAID");
+  },
+
   createDraftAtomically(ownerId, data, asOfDate): Promise<InvoiceDetail> {
     return runOwnerSerializedTransaction(prisma, ownerId, async (tx) => {
       const monthStart = new Date(
@@ -373,7 +517,14 @@ export const createInvoiceRepository = (
           billingYear: data.billingYear,
           billingMonth: data.billingMonth,
           issueDate: data.issueDate,
-          dueDate: data.dueDate,
+          dueDate:
+            data.dueDate ??
+            resolveInvoiceDueDate({
+              dueDay: tenancy.dueDay,
+              billingYear: data.billingYear,
+              billingMonth: data.billingMonth,
+              issueDate: data.issueDate,
+            }),
           status: "DRAFT",
           totalAmount: fromPaise(totalPaise),
           items: {

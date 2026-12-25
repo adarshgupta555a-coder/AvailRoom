@@ -879,12 +879,12 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
           {
             name: "M1",
             mobile: "9800001001",
-            aadhaar_number: "111122223333",
+            aadhaar_number: "234123412346",
           },
           {
             name: "M2",
             mobile: "9800001002",
-            aadhaar_number: "111122224444",
+            aadhaar_number: "222233334444",
           },
         ],
       });
@@ -907,7 +907,7 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
           {
             name: "Spouse",
             mobile: "9800001003",
-            aadhaar_number: "111122225555",
+            aadhaar_number: "222233335556",
             relationship: "Spouse",
           },
         ],
@@ -970,7 +970,7 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
       .send({
         name: "Brother",
         mobile: "9800001004",
-        aadhaar_number: "111122226666",
+        aadhaar_number: "222233336662",
         joinedOn: "2026-01-10",
       });
     expect(m1.status).toBe(201);
@@ -983,7 +983,7 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
       .send({
         name: "Friend",
         mobile: "9800001005",
-        aadhaar_number: "111122227777",
+        aadhaar_number: "222233337772",
         joinedOn: "2026-02-01",
       });
     expect(m2Blocked.status).toBe(409);
@@ -1008,7 +1008,7 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
       .send({
         name: "Cousin",
         mobile: "9800001006",
-        aadhaar_number: "111122228888",
+        aadhaar_number: "222233338880",
         joinedOn: "2026-03-01",
       });
     expect(m2Ok.status).toBe(201);
@@ -1110,7 +1110,7 @@ describe("Module 4 — Tenants, Tenancies, Members, Transfers & Checkout", () =>
           {
             name: "Roommate",
             mobile: "9800001007",
-            aadhaar_number: "111122229999",
+            aadhaar_number: "222233339990",
           },
         ],
       });

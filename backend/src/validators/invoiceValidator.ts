@@ -21,7 +21,8 @@ export const createDraftInvoiceSchema = z
     billingYear: z.number().int().min(2000).max(2200),
     billingMonth: z.number().int().min(1).max(12),
     issueDate: z.string().date("issueDate must be YYYY-MM-DD").optional(),
-    dueDate: z.string().date("dueDate must be YYYY-MM-DD"),
+    // Defaults to the tenancy's dueDay in the billing month.
+    dueDate: z.string().date("dueDate must be YYYY-MM-DD").optional(),
     includeUtilityCharges: z.boolean().default(true),
     extraItems: z
       .array(
@@ -35,7 +36,7 @@ export const createDraftInvoiceSchema = z
       .default([]),
   })
   .superRefine((data, ctx) => {
-    if (data.issueDate && data.dueDate < data.issueDate) {
+    if (data.issueDate && data.dueDate && data.dueDate < data.issueDate) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["dueDate"],
@@ -43,6 +44,29 @@ export const createDraftInvoiceSchema = z
       });
     }
   });
+
+export const generateInvoicesSchema = z
+  .object({
+    billingYear: z.number().int().min(2000).max(2200).optional(),
+    billingMonth: z.number().int().min(1).max(12).optional(),
+    dueDay: z.number().int().min(1).max(28).optional(),
+    tenancyIds: z.array(z.string().uuid()).min(1).max(100).optional(),
+    includePendingUtilities: z.boolean().default(false),
+  })
+  .refine(
+    (data) =>
+      (data.billingYear === undefined) === (data.billingMonth === undefined),
+    { message: "Provide billingYear and billingMonth together" }
+  );
+
+export const collectionQuerySchema = z.object({
+  section: z
+    .enum(["OVERDUE_BOTH", "TODAY", "OVERDUE_PARTIAL", "UPCOMING"])
+    .optional(),
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+});
 
 export const updateDraftInvoiceSchema = z
   .object({

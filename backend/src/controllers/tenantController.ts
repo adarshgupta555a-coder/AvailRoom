@@ -50,7 +50,7 @@ const BULK_IMPORT_SAMPLE_JSON = {
         {
           name: "Rohan Sharma",
           mobile: "9876543211",
-          aadhaar_number: "1234-5678-9012",
+          aadhaar_number: "2341-2341-2346",
           relationship: "Brother",
           joinedOn: "2026-01-01",
         },

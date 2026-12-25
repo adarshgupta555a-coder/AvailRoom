@@ -14,6 +14,7 @@ import type {
 import type { INotificationService } from "../interfaces/notification.js";
 import { DEFAULT_OVERDUE_REMINDER_DAYS } from "../repositories/notificationRepository.js";
 import { getBusinessDateUtc } from "../repositories/quotaHelper.js";
+import { resolveInvoiceDueDate } from "../utils/dueDate.js";
 import { intervalsOverlap } from "../utils/intervals.js";
 import { fromPaise, sumPaise, toPaise } from "../utils/money.js";
 import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
@@ -67,7 +68,6 @@ export const createJobAutomationService = (
     try {
       const monthStart = new Date(Date.UTC(billingYear, billingMonth - 1, 1));
       const monthEnd = new Date(Date.UTC(billingYear, billingMonth, 1));
-      const dueDate = addDays(asOfDate, dueDaysAfterIssue);
 
       const tenancies = await deps.prisma.tenancy.findMany({
         where: { status: "ACTIVE" },
@@ -100,11 +100,13 @@ export const createJobAutomationService = (
 
       for (const tenancy of eligible) {
         try {
-          const tenancyDueDay = (tenancy as { dueDay?: number | null }).dueDay;
-          const tenancyDueDate =
-            tenancyDueDay && tenancyDueDay >= 1 && tenancyDueDay <= 28
-              ? new Date(Date.UTC(billingYear, billingMonth - 1, tenancyDueDay))
-              : dueDate;
+          const tenancyDueDate = resolveInvoiceDueDate({
+            dueDay: tenancy.dueDay,
+            billingYear,
+            billingMonth,
+            issueDate: asOfDate,
+            daysAfterIssue: dueDaysAfterIssue,
+          });
 
           const draft = await deps.invoiceRepo.createDraftAtomically(
             tenancy.ownerId,

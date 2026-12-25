@@ -26,6 +26,16 @@ export const createInvoiceRouter = (deps: InvoiceRouterDeps): Router => {
     deps.requirePermission("invoice.create"),
     deps.invoiceController.createDraftInvoice
   );
+  router.post(
+    "/generate",
+    deps.requirePermission("invoice.create"),
+    deps.invoiceController.generateInvoices
+  );
+  router.get(
+    "/collection",
+    deps.requirePermission("invoice.read"),
+    deps.invoiceController.listCollection
+  );
   router.get(
     "/:id",
     deps.requirePermission("invoice.read"),

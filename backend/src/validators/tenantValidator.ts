@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aadhaarNumberSchema } from "../utils/aadhaar.js";
 import { mobileSchema } from "../utils/mobile.js";
 import { initialMemberSchema } from "./tenancyValidator.js";
 
@@ -61,7 +62,7 @@ export const createTenantSchema = z
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
     gender: z.string().trim().max(30).nullable().optional(),
     aadhaar_address: z.string().trim().max(300).nullable().optional(),
-    aadhaar_number: z.string().trim().max(20).nullable().optional(),
+    aadhaar_number: aadhaarNumberSchema.optional(),
     aadhaar_image: z.string().trim().max(500).nullable().optional(),
 
     // Single-tenant "Existing Tenant" toggle & residency fields
@@ -124,7 +125,7 @@ export const updateTenantSchema = z
     birthYear: z.number().int().min(1900).max(2100).nullable(),
     gender: z.string().trim().max(30).nullable(),
     aadhaar_address: z.string().trim().max(300).nullable(),
-    aadhaar_number: z.string().trim().max(20).nullable(),
+    aadhaar_number: aadhaarNumberSchema,
     aadhaar_image: z.string().trim().max(500).nullable(),
     is_aadhaar_verified: z.boolean(),
   })
@@ -168,7 +169,7 @@ export const bulkImportTenantItemSchema = z
     birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
     gender: z.string().trim().max(30).nullable().optional(),
     aadhaar_address: z.string().trim().max(300).nullable().optional(),
-    aadhaar_number: z.string().trim().max(20).nullable().optional(),
+    aadhaar_number: aadhaarNumberSchema.optional(),
     aadhaar_image: z.string().trim().max(500).nullable().optional(),
     roomId: z.string().uuid().optional(),
     propertyId: z.string().uuid().optional(),

@@ -1,6 +1,7 @@
 import type {
   InvoiceItemType,
   InvoiceStatus,
+  UtilityType,
 } from "../generated/prisma/enums.js";
 import type { PaginationMeta } from "../utils/pagination.js";
 
@@ -43,13 +44,101 @@ export interface CreateDraftInvoiceInput {
   billingYear: number;
   billingMonth: number;
   issueDate?: string | undefined;
-  dueDate: string;
+  dueDate?: string | undefined;
   includeUtilityCharges: boolean;
   extraItems: Array<{
     type: "OTHER";
     description?: string | undefined;
     amount: string;
   }>;
+}
+
+export interface GenerateInvoicesInput {
+  billingYear?: number | undefined;
+  billingMonth?: number | undefined;
+  /** Only tenancies with this monthly due day. */
+  dueDay?: number | undefined;
+  /** Only these tenancies. */
+  tenancyIds?: string[] | undefined;
+  /** Bill tenancies even when an electricity/water charge is still missing. */
+  includePendingUtilities: boolean;
+}
+
+export interface InvoiceCandidate {
+  tenancyId: string;
+  tenantName: string;
+  mobile_no: string;
+  roomNumbers: string[];
+  dueDay: number | null;
+  monthlyRent: string | null;
+  alreadyInvoiced: boolean;
+  /** The rooms have electricity/water billing, or a charge for the month. */
+  hasUtilities: boolean;
+  missingUtilities: UtilityType[];
+}
+
+type CandidateInfo = Pick<
+  InvoiceCandidate,
+  | "tenancyId"
+  | "tenantName"
+  | "mobile_no"
+  | "roomNumbers"
+  | "dueDay"
+  | "monthlyRent"
+>;
+
+/**
+ * OVERDUE_BOTH: past due with rent and electricity/water unpaid.
+ * OVERDUE_PARTIAL: past due with anything less than both unpaid.
+ */
+export type CollectionSection =
+  "OVERDUE_BOTH" | "TODAY" | "OVERDUE_PARTIAL" | "UPCOMING";
+
+export type UnpaidPart = "RENT" | "UTILITY" | "OTHER";
+
+export interface UnpaidInvoice {
+  tenantName: string;
+  mobile_no: string;
+  roomNumbers: string[];
+  rentOutstanding: string;
+  utilityOutstanding: string;
+  unpaidParts: UnpaidPart[];
+  invoice: InvoiceSummary;
+}
+
+/** One amount to collect: an unpaid invoice, or a month not invoiced yet. */
+export interface CollectionItem {
+  section: CollectionSection;
+  tenancyId: string;
+  tenantName: string;
+  mobile_no: string;
+  roomNumbers: string[];
+  billingYear: number;
+  billingMonth: number;
+  dueDate: Date | null;
+  invoiceId: string | null;
+  invoiceStatus: InvoiceStatus | null;
+  unpaidParts: UnpaidPart[];
+  outstandingAmount: string | null;
+  rentOutstanding: string | null;
+  utilityOutstanding: string | null;
+  monthlyRent: string | null;
+  missingUtilities: UtilityType[];
+}
+
+export interface CollectionResult {
+  items: CollectionItem[];
+  counts: Record<CollectionSection, number>;
+  meta: PaginationMeta;
+}
+
+export interface GenerateInvoicesResult {
+  billingYear: number;
+  billingMonth: number;
+  created: Array<CandidateInfo & { invoice: InvoiceDetail }>;
+  pendingUtilities: Array<CandidateInfo & { missingUtilities: UtilityType[] }>;
+  failed: Array<CandidateInfo & { reason: string }>;
+  alreadyInvoicedCount: number;
 }
 
 export interface UpdateDraftInvoiceInput {
@@ -82,6 +171,17 @@ export interface IInvoiceRepository {
     ownerId: string,
     asOfDate: Date
   ): Promise<InvoiceDetail | null>;
+  listCandidatesForMonth(filter: {
+    ownerId: string;
+    billingYear: number;
+    billingMonth: number;
+    dueDay?: number | undefined;
+    tenancyIds?: string[] | undefined;
+  }): Promise<InvoiceCandidate[]>;
+  listUnpaidWithTenant(
+    ownerId: string,
+    asOfDate: Date
+  ): Promise<UnpaidInvoice[]>;
   createDraftAtomically(
     ownerId: string,
     data: {
@@ -89,7 +189,7 @@ export interface IInvoiceRepository {
       billingYear: number;
       billingMonth: number;
       issueDate: Date;
-      dueDate: Date;
+      dueDate?: Date | undefined;
       includeUtilityCharges: boolean;
       extraItems: Array<{
         type: "OTHER";
@@ -146,6 +246,19 @@ export interface IInvoiceService {
     ownerId: string,
     input: CreateDraftInvoiceInput
   ): Promise<InvoiceDetail>;
+  listCollection(
+    ownerId: string,
+    query: {
+      section?: CollectionSection | undefined;
+      search?: string | undefined;
+      page?: number | undefined;
+      limit?: number | undefined;
+    }
+  ): Promise<CollectionResult>;
+  generateInvoices(
+    ownerId: string,
+    input: GenerateInvoicesInput
+  ): Promise<GenerateInvoicesResult>;
   updateDraftInvoice(
     ownerId: string,
     invoiceId: string,

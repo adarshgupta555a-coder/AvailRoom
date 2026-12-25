@@ -54,6 +54,7 @@ interface Store {
     ownerId: string;
     startsOn: Date;
     endsOn: Date | null;
+    dueDay?: number | null;
     status: TenancyStatus;
   }>;
   occupancies: Array<{
@@ -178,6 +179,11 @@ interface Store {
     entityId?: string | null;
   }>;
 }
+
+const loginUserOf = (tenancyId: string) => ({
+  name: `Tenant ${tenancyId.slice(-3)}`,
+  mobile_no: `+919876543${tenancyId.slice(-3)}`,
+});
 
 const createModule5TestEnv = (
   ownerAPermissions: string[] = [
@@ -377,6 +383,67 @@ const createModule5TestEnv = (
       ),
     },
     tenancy: {
+      findMany: vi.fn(
+        ({
+          where,
+          select,
+        }: {
+          where: {
+            ownerId: string;
+            status: string;
+            dueDay?: number;
+            startsOn: { lt: Date };
+            id?: { in: string[] };
+          };
+          select: {
+            invoices: { where: { billingYear: number; billingMonth: number } };
+          };
+        }) => {
+          const month = select.invoices.where;
+          const sameMonth = (r: {
+            tenancyId: string;
+            billingYear: number;
+            billingMonth: number;
+          }) =>
+            r.billingYear === month.billingYear &&
+            r.billingMonth === month.billingMonth;
+          return store.tenancies
+            .filter(
+              (t) =>
+                t.ownerId === where.ownerId &&
+                t.status === where.status &&
+                t.startsOn < where.startsOn.lt &&
+                (!where.id || where.id.in.includes(t.id)) &&
+                (where.dueDay === undefined || t.dueDay === where.dueDay)
+            )
+            .map((t) => ({
+              id: t.id,
+              dueDay: t.dueDay ?? null,
+              tenant: { loginUser: loginUserOf(t.id) },
+              rentTerms: store.rentTerms
+                .filter((r) => r.tenancyId === t.id)
+                .slice(-1),
+              invoices: store.invoices.filter(
+                (i) => i.tenancyId === t.id && sameMonth(i)
+              ),
+              utilityCharges: store.utilityCharges.filter(
+                (c) => c.tenancyId === t.id && sameMonth(c)
+              ),
+              occupancies: store.occupancies
+                .filter((o) => o.tenancyId === t.id)
+                .map((o) => ({
+                  roomId: o.roomId,
+                  room: {
+                    number: "101",
+                    utilityConfigs: store.utilityConfigs.filter(
+                      (c) =>
+                        c.roomId === o.roomId && c.billingMode !== "DISABLED"
+                    ),
+                  },
+                })),
+            }));
+        }
+      ),
       findFirst: vi.fn(
         ({
           where,
@@ -735,7 +802,7 @@ const createModule5TestEnv = (
             tenancyId?: string;
             billingYear?: number;
             billingMonth?: number;
-            status?: InvoiceStatus;
+            status?: InvoiceStatus | { in: InvoiceStatus[] };
           };
         }) => {
           return store.invoices
@@ -754,10 +821,19 @@ const createModule5TestEnv = (
                 inv.billingMonth !== where.billingMonth
               )
                 return false;
+              if (typeof where.status === "object") {
+                return where.status.in.includes(inv.status);
+              }
               if (where.status && inv.status !== where.status) return false;
               return true;
             })
-            .map(formatInvoice);
+            .map((inv) => ({
+              ...formatInvoice(inv),
+              tenancy: {
+                tenant: { loginUser: loginUserOf(inv.tenancyId) },
+                occupancies: [{ room: { number: "101" } }],
+              },
+            }));
         }
       ),
       findFirst: vi.fn(
@@ -1180,6 +1256,215 @@ const createModule5TestEnv = (
     ownerBToken: sign(OWNER_B, "OWNER"),
   };
 };
+
+describe("one-click invoice generation", () => {
+  const today = () => {
+    const ist = new Date(Date.now() + 330 * 60 * 1000);
+    return new Date(
+      Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())
+    );
+  };
+  const setupTwoTenants = () => {
+    const env = createModule5TestEnv();
+    const first = env.store.tenancies.find((t) => t.id === TENANCY_APRIL)!;
+    first.dueDay = 5;
+    const secondId = "00000000-0000-4000-8000-000000000399";
+    env.store.tenancies.push({ ...first, id: secondId, dueDay: 10 });
+    env.store.rentTerms.push({
+      ...env.store.rentTerms.find((r) => r.tenancyId === TENANCY_APRIL)!,
+      id: "00000000-0000-4000-8000-000000000398",
+      tenancyId: secondId,
+    });
+    // Far-future month, so the due day is always after the issue date.
+    const month = { billingYear: 2100, billingMonth: 3 };
+    const generate = (body: object, token = env.ownerAToken) =>
+      request(env.app)
+        .post("/api/v1/invoices/generate")
+        .set("Authorization", `Bearer ${token}`)
+        .send(body);
+    return { ...env, secondId, month, generate };
+  };
+
+  it("drafts every active tenant with their own due day, and is safe to repeat", async () => {
+    const { month, generate, secondId, ownerBToken, store } = setupTwoTenants();
+
+    const res = await generate(month);
+    expect(res.status).toBe(200);
+    expect(
+      res.body.data.created.map(
+        (c: { tenancyId: string; invoice: Record<string, string> }) => [
+          c.tenancyId,
+          c.invoice.dueDate?.slice(0, 10),
+          c.invoice.status,
+          c.invoice.totalAmount,
+        ]
+      )
+    ).toEqual([
+      [TENANCY_APRIL, "2100-03-05", "DRAFT", "15000.00"],
+      [secondId, "2100-03-10", "DRAFT", "15000.00"],
+    ]);
+
+    const again = await generate(month);
+    expect(again.body.data.created).toHaveLength(0);
+    expect(again.body.data.alreadyInvoicedCount).toBe(2);
+    expect(store.invoices).toHaveLength(2);
+
+    const other = await generate(month, ownerBToken);
+    expect(other.body.data?.created ?? []).toHaveLength(0);
+    expect(store.invoices).toHaveLength(2);
+  });
+
+  it("can bill only one due day and reports a tenant that cannot be billed", async () => {
+    const { month, generate, secondId, store } = setupTwoTenants();
+    const only = await generate({ ...month, dueDay: 10 });
+    expect(
+      only.body.data.created.map((c: { tenancyId: string }) => c.tenancyId)
+    ).toEqual([secondId]);
+
+    store.rentTerms = store.rentTerms.filter(
+      (r) => r.tenancyId !== TENANCY_APRIL
+    );
+    const rest = await generate(month);
+    expect(rest.status).toBe(200);
+    expect(rest.body.data.failed).toMatchObject([{ tenancyId: TENANCY_APRIL }]);
+
+    expect((await generate({ billingYear: 2100 })).status).toBe(400);
+  });
+
+  it("holds back tenants whose electricity is not entered yet", async () => {
+    const { month, generate, store } = setupTwoTenants();
+    store.utilityConfigs.push({
+      id: "00000000-0000-4000-8000-000000000397",
+      roomId: ROOM_101,
+      utilityType: "ELECTRICITY",
+      billingMode: "METERED",
+      unitRate: null,
+      fixedAmount: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const held = await generate({ ...month, dueDay: 5 });
+    expect(held.body.data.created).toHaveLength(0);
+    expect(held.body.data.pendingUtilities).toMatchObject([
+      { tenancyId: TENANCY_APRIL, missingUtilities: ["ELECTRICITY"] },
+    ]);
+
+    const forced = await generate({
+      ...month,
+      dueDay: 5,
+      includePendingUtilities: true,
+    });
+    expect(forced.body.data.created).toHaveLength(1);
+  });
+
+  it("lists rent due today apart from overdue and early payers, with search", async () => {
+    const { app, ownerAToken, ownerBToken, store, secondId, generate } =
+      setupTwoTenants();
+    const [first, second] = [TENANCY_APRIL, secondId].map((tid) =>
+      store.tenancies.find((t) => t.id === tid)
+    );
+    const list = (query = "", token = ownerAToken) =>
+      request(app)
+        .get(`/api/v1/invoices/collection${query}`)
+        .set("Authorization", `Bearer ${token}`);
+    type Row = Record<string, unknown>;
+    const ids = (res: { body: { data: Row[] } }) =>
+      res.body.data.map((r) => r.tenancyId);
+
+    // No due day: not dated yet, so it is upcoming.
+    first!.dueDay = null;
+    second!.dueDay = null;
+    const undated = await list();
+    expect(undated.status).toBe(200);
+    expect(undated.body.counts).toEqual({
+      OVERDUE_BOTH: 0,
+      TODAY: 0,
+      OVERDUE_PARTIAL: 0,
+      UPCOMING: 2,
+    });
+    expect(undated.body.data[0]).toMatchObject({
+      invoiceId: null,
+      dueDate: null,
+      monthlyRent: "15000.00",
+    });
+
+    // Bill only the first tenant, then make that invoice due today.
+    const made = await generate({ tenancyIds: [TENANCY_APRIL] });
+    expect(made.body.data.created).toHaveLength(1);
+    const invoice = store.invoices[0]!;
+    invoice.dueDate = today();
+    const due = await list("?section=TODAY");
+    expect(due.body.data).toMatchObject([
+      { tenancyId: TENANCY_APRIL, invoiceId: invoice.id, section: "TODAY" },
+    ]);
+    expect(due.body.data[0].outstandingAmount).toBe(
+      made.body.data.created[0].invoice.totalAmount
+    );
+    // The second tenant this month, and the first one early for next month.
+    const others = await list("?section=UPCOMING");
+    expect(ids(others).sort()).toEqual([TENANCY_APRIL, secondId].sort());
+    expect(others.body.meta.total).toBe(2);
+
+    invoice.dueDate = new Date(today().getTime() - 86_400_000);
+    expect(ids(await list("?section=OVERDUE_BOTH"))).toEqual([]);
+    expect((await list("?section=OVERDUE_PARTIAL")).body.data).toMatchObject([
+      { tenancyId: TENANCY_APRIL, unpaidParts: ["RENT"] },
+    ]);
+
+    // Rent and electricity both unpaid, then only one of them left.
+    store.invoiceItems.push({
+      ...store.invoiceItems.find((i) => i.invoiceId === invoice.id)!,
+      id: "00000000-0000-4000-8000-000000000396",
+      type: "ELECTRICITY",
+      amount: dec("960.00"),
+    });
+    const both = await list("?section=OVERDUE_BOTH");
+    expect(both.body.data).toMatchObject([
+      {
+        tenancyId: TENANCY_APRIL,
+        unpaidParts: ["RENT", "UTILITY"],
+        utilityOutstanding: "960.00",
+      },
+    ]);
+    expect(ids(await list("?section=OVERDUE_PARTIAL"))).toEqual([]);
+    store.invoiceItems.find(
+      (i) => i.invoiceId === invoice.id && i.type === "RENT"
+    )!.amount = dec("0.00");
+    expect((await list("?section=OVERDUE_PARTIAL")).body.data).toMatchObject([
+      { unpaidParts: ["UTILITY"], rentOutstanding: "0.00" },
+    ]);
+
+    expect(ids(await list("?search=tenant%20399"))).toEqual([secondId]);
+    expect(ids(await list("?search=98765%2043399"))).toEqual([secondId]);
+    expect((await list("?search=nobody")).body.data).toHaveLength(0);
+    // Only the first tenant has room 101: overdue bill plus next month.
+    expect(ids(await list("?search=101"))).toEqual([
+      TENANCY_APRIL,
+      TENANCY_APRIL,
+    ]);
+    expect((await list("?section=WRONG")).status).toBe(400);
+    expect((await list("", ownerBToken)).body.data ?? []).toHaveLength(0);
+  });
+
+  it("fills a missing due date on a single draft and never backdates it", async () => {
+    const { app, ownerAToken, month } = setupTwoTenants();
+    const draft = (body: object) =>
+      request(app)
+        .post("/api/v1/invoices/draft")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({ tenancyId: TENANCY_APRIL, ...body });
+
+    const future = await draft(month);
+    expect(future.status).toBe(201);
+    expect(future.body.data.invoice.dueDate).toContain("2100-03-05");
+
+    // The due day of a past month has gone, so it is due on the issue date.
+    const past = await draft({ billingYear: 2026, billingMonth: 5 });
+    expect(past.status).toBe(201);
+    expect(past.body.data.invoice.dueDate).toBe(today().toISOString());
+  });
+});
 
 describe("Module 5 — Utilities, Invoices, Partial Payments & Security Deposits", () => {
   it("configures utilities (ignoring electricity room rate overrides), enforces monotonic meter readings, and captures property-rate utility snapshots", async () => {

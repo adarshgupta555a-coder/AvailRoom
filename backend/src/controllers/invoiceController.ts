@@ -4,7 +4,9 @@ import type { IInvoiceService } from "../interfaces/invoice.js";
 import { resolveScopedOwnerId } from "../middlewares/permissionMiddleware.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
+  collectionQuerySchema,
   createDraftInvoiceSchema,
+  generateInvoicesSchema,
   invoiceListQuerySchema,
   updateDraftInvoiceSchema,
 } from "../validators/invoiceValidator.js";
@@ -16,8 +18,10 @@ export interface InvoiceControllerDeps {
 
 export interface InvoiceController {
   listInvoices: RequestHandler;
+  listCollection: RequestHandler;
   getInvoice: RequestHandler;
   createDraftInvoice: RequestHandler;
+  generateInvoices: RequestHandler;
   updateDraftInvoice: RequestHandler;
   issueInvoice: RequestHandler;
   voidInvoice: RequestHandler;
@@ -41,6 +45,23 @@ export const createInvoiceController = (
     res.status(200).json({
       success: true,
       data: result.items,
+      meta: result.meta,
+    });
+  }),
+
+  listCollection: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const ownerId = resolveScopedOwnerId(
+      req.user,
+      typeof req.query.ownerId === "string" ? req.query.ownerId : undefined
+    );
+    const query = collectionQuerySchema.parse(req.query);
+    const result = await deps.invoiceService.listCollection(ownerId, query);
+
+    res.status(200).json({
+      success: true,
+      data: result.items,
+      counts: result.counts,
       meta: result.meta,
     });
   }),
@@ -69,6 +90,18 @@ export const createInvoiceController = (
     res.status(201).json({
       success: true,
       data: { invoice },
+    });
+  }),
+
+  generateInvoices: asyncHandler(async (req, res) => {
+    if (!req.user) throw unauthorized();
+    const ownerId = resolveScopedOwnerId(req.user);
+    const body = generateInvoicesSchema.parse(req.body ?? {});
+    const result = await deps.invoiceService.generateInvoices(ownerId, body);
+
+    res.status(200).json({
+      success: true,
+      data: result,
     });
   }),
 

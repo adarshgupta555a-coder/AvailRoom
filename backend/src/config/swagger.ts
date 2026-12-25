@@ -27,7 +27,9 @@ import {
   voidExpenseSchema,
 } from "../validators/expenseValidator.js";
 import {
+  collectionQuerySchema,
   createDraftInvoiceSchema,
+  generateInvoicesSchema,
   invoiceListQuerySchema,
   updateDraftInvoiceSchema,
 } from "../validators/invoiceValidator.js";
@@ -170,6 +172,15 @@ const dataEnvelope = (
       : {}),
   },
 });
+
+const invoiceCandidateProperties = {
+  tenancyId: { type: "string", format: "uuid" },
+  tenantName: { type: "string" },
+  mobile_no: { type: "string" },
+  roomNumbers: { type: "array", items: { type: "string" } },
+  dueDay: { type: "integer", nullable: true },
+  monthlyRent: { type: "string", nullable: true, example: "6000.00" },
+};
 
 const wrappedObjectEnvelope = (
   key: string,
@@ -363,6 +374,7 @@ export const createSwaggerSpec = (
     RecordMeterReadingRequest: zodToOpenApiSchema(recordMeterReadingSchema),
     CreateUtilityChargeRequest: zodToOpenApiSchema(createUtilityChargeSchema),
     CreateDraftInvoiceRequest: zodToOpenApiSchema(createDraftInvoiceSchema),
+    GenerateInvoicesRequest: zodToOpenApiSchema(generateInvoicesSchema),
     UpdateDraftInvoiceRequest: zodToOpenApiSchema(updateDraftInvoiceSchema),
     RecordPaymentRequest: zodToOpenApiSchema(recordPaymentSchema),
     ReversePaymentRequest: zodToOpenApiSchema(reversePaymentSchema),
@@ -880,6 +892,81 @@ export const createSwaggerSpec = (
           type: "array",
           items: { $ref: "#/components/schemas/InvoiceItem" },
         },
+      },
+    },
+    CollectionItem: {
+      type: "object",
+      properties: {
+        section: {
+          type: "string",
+          enum: ["OVERDUE_BOTH", "TODAY", "OVERDUE_PARTIAL", "UPCOMING"],
+        },
+        unpaidParts: {
+          type: "array",
+          items: { type: "string", enum: ["RENT", "UTILITY", "OTHER"] },
+        },
+        rentOutstanding: { type: "string", nullable: true },
+        utilityOutstanding: { type: "string", nullable: true },
+        tenancyId: { type: "string", format: "uuid" },
+        tenantName: { type: "string" },
+        mobile_no: { type: "string" },
+        roomNumbers: { type: "array", items: { type: "string" } },
+        billingYear: { type: "integer", example: 2026 },
+        billingMonth: { type: "integer", example: 12 },
+        dueDate: { type: "string", format: "date", nullable: true },
+        invoiceId: { type: "string", format: "uuid", nullable: true },
+        invoiceStatus: {
+          type: "string",
+          enum: ["DRAFT", "ISSUED"],
+          nullable: true,
+        },
+        outstandingAmount: { type: "string", nullable: true },
+        monthlyRent: { type: "string", nullable: true },
+        missingUtilities: {
+          type: "array",
+          items: { type: "string", enum: ["ELECTRICITY", "WATER"] },
+        },
+      },
+    },
+    GenerateInvoicesResult: {
+      type: "object",
+      properties: {
+        billingYear: { type: "integer", example: 2026 },
+        billingMonth: { type: "integer", example: 12 },
+        created: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              ...invoiceCandidateProperties,
+              invoice: { $ref: "#/components/schemas/Invoice" },
+            },
+          },
+        },
+        pendingUtilities: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              ...invoiceCandidateProperties,
+              missingUtilities: {
+                type: "array",
+                items: { type: "string", enum: ["ELECTRICITY", "WATER"] },
+              },
+            },
+          },
+        },
+        failed: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              ...invoiceCandidateProperties,
+              reason: { type: "string" },
+            },
+          },
+        },
+        alreadyInvoicedCount: { type: "integer" },
       },
     },
     PaymentAllocation: {
@@ -1652,6 +1739,28 @@ export const createSwaggerSpec = (
           requestBodyRef: "CreateDraftInvoiceRequest",
           responseStatus: "201",
           responseSchema: wrappedObjectEnvelope("invoice", "Invoice"),
+        }
+      ),
+    },
+    "/api/v1/invoices/collection": {
+      get: op(
+        "Invoices",
+        "Amounts to collect: overdue, due today and upcoming, with search. Also returns counts per section",
+        {
+          parameters: zodToQueryParams(collectionQuerySchema),
+          responseSchema: listEnvelope("CollectionItem"),
+        }
+      ),
+    },
+    "/api/v1/invoices/generate": {
+      post: op(
+        "Invoices",
+        "Generate draft invoices for all active tenants of a month",
+        {
+          requestBodyRef: "GenerateInvoicesRequest",
+          responseSchema: dataEnvelope({
+            $ref: "#/components/schemas/GenerateInvoicesResult",
+          }),
         }
       ),
     },

@@ -19,7 +19,11 @@ import {
   initialMemberSchema,
   updateMemberSchema,
 } from "../src/validators/tenancyValidator.js";
-import { createTenantSchema } from "../src/validators/tenantValidator.js";
+import {
+  bulkImportTenantItemSchema,
+  createTenantSchema,
+  updateTenantSchema,
+} from "../src/validators/tenantValidator.js";
 import { createRefreshSessionMock } from "./helpers/refreshSessionMock.js";
 
 const SECRET = "test-secret-minimum-sixteen-chars";
@@ -653,15 +657,58 @@ describe("roommate Aadhaar", () => {
       ).toBeNull();
     }
     expect(
-      schema.parse({ ...member, aadhaar_number: "1111-2222-3333" })
+      schema.parse({ ...member, aadhaar_number: "2341-2341-2346" })
         .aadhaar_number
-    ).toBe("1111-2222-3333");
+    ).toBe("2341-2341-2346");
     expect(
       schema.safeParse({ ...member, aadhaar_number: "1234" }).success
     ).toBe(false);
     expect(schema.safeParse({ ...member, mobile: undefined }).success).toBe(
       false
     );
+  });
+});
+
+describe("Aadhaar number check", () => {
+  const tenant = { name: "Asha", mobile_no: "9876543210" };
+  const roommate = {
+    name: "Rohan",
+    mobile: "9876543211",
+    joinedOn: "2026-04-01",
+  };
+
+  it.each([
+    ["create tenant", createTenantSchema, tenant],
+    ["update tenant", updateTenantSchema, {}],
+    [
+      "bulk import",
+      bulkImportTenantItemSchema,
+      { ...tenant, startsOn: "2026-04-01" },
+    ],
+    ["initial roommate", initialMemberSchema, roommate],
+    ["add roommate", addMemberSchema, roommate],
+    ["update roommate", updateMemberSchema, {}],
+  ])("applies on %s", (_name, schema, base) => {
+    const accepts = (aadhaar_number: unknown) =>
+      schema.safeParse({ ...base, aadhaar_number }).success;
+
+    for (const ok of ["234123412346", "2341 2341 2346", "2341-2341-2346"]) {
+      expect(accepts(ok)).toBe(true);
+    }
+    for (const blank of [null, ""]) {
+      expect(schema.parse({ ...base, aadhaar_number: blank })).toMatchObject({
+        aadhaar_number: null,
+      });
+    }
+    for (const bad of [
+      "234123412345", // wrong check digit
+      "123412341234", // cannot start with 0 or 1
+      "23412341234",
+      "23412341234a",
+      234123412346,
+    ]) {
+      expect(accepts(bad)).toBe(false);
+    }
   });
 });
 
