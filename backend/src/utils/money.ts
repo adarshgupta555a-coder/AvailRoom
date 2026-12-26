@@ -143,3 +143,39 @@ export const formatInrAscii = (amountStr: string): string => {
   }).format(absAmount);
   return `${negative ? "-" : ""}INR ${formatted}`;
 };
+
+const SMALL_NUMBERS =
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
+    " "
+  );
+const TENS = "- - twenty thirty forty fifty sixty seventy eighty ninety".split(
+  " "
+);
+
+const numberInWords = (n: number): string => {
+  if (n < 20) return SMALL_NUMBERS[n]!;
+  if (n < 100) {
+    const rest = n % 10;
+    return `${TENS[Math.floor(n / 10)]!}${rest ? `-${SMALL_NUMBERS[rest]!}` : ""}`;
+  }
+  const [size, name] = (
+    [
+      [10_000_000, "crore"],
+      [100_000, "lakh"],
+      [1000, "thousand"],
+      [100, "hundred"],
+    ] as const
+  ).find(([value]) => n >= value)!;
+  const rest = n % size;
+  return `${numberInWords(Math.floor(n / size))} ${name}${rest ? ` ${numberInWords(rest)}` : ""}`;
+};
+
+/**
+ * Spells an INR amount the way Indian receipts do, for example
+ * "Rupees one lakh twenty thousand and fifty paise only".
+ */
+export const amountInWords = (amountStr: string): string => {
+  const total = Math.abs(toPaise(amountStr));
+  const paise = total % 100;
+  return `Rupees ${numberInWords(Math.floor(total / 100))}${paise ? ` and ${numberInWords(paise)} paise` : ""} only`;
+};

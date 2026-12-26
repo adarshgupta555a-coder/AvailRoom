@@ -271,7 +271,14 @@ const setup = (
         (where.ownerId === undefined || where.ownerId === OWNER)
           ? tenancy
           : null,
-      findUnique: async () => tenancy,
+      findUnique: async () => ({
+        ...tenancy,
+        tenant: {
+          loginUser: { name: "Ravi", mobile_no: "9000000001" },
+          owner: { name: "Asha", mobile_no: "9000000002" },
+        },
+        occupancies: [],
+      }),
       update: async ({ data }: { data: Json }) => Object.assign(tenancy, data),
     },
     invoice: {
@@ -286,7 +293,10 @@ const setup = (
         payment(OTHER_PAYMENT, OTHER_TENANCY),
         payment(REVERSED_PAYMENT, TENANCY, "REVERSED"),
       ]),
+      findMany: async () => [],
     },
+    utilityCharge: { findMany: async () => [] },
+    invoiceItem: { findMany: async () => [] },
     subscriptionPayment: {
       count: async () => 1,
       findMany: async () => [

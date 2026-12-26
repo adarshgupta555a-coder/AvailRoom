@@ -78,6 +78,7 @@ import {
   createAuditQueryRepository,
   createAuditRepository,
 } from "./repositories/auditRepository.js";
+import { createBillingDocumentRepository } from "./repositories/billingDocumentRepository.js";
 import { createDashboardRepository } from "./repositories/dashboardRepository.js";
 import { createDepositRepository } from "./repositories/depositRepository.js";
 import { createExpenseRepository } from "./repositories/expenseRepository.js";
@@ -224,6 +225,7 @@ export const createContainer = (
   const paymentRepo = createPaymentRepository(prisma);
   const depositRepo = createDepositRepository(prisma);
   const tenantPortalRepo = createTenantPortalRepository(prisma);
+  const billingDocumentRepo = createBillingDocumentRepository(prisma);
   const auditQueryRepo = createAuditQueryRepository(prisma);
   const dashboardRepo = createDashboardRepository(prisma);
   const rbacAdminRepo = createRbacAdminRepository(prisma);
@@ -351,6 +353,7 @@ export const createContainer = (
   });
   const tenantPortalService = createTenantPortalService({
     tenantPortalRepo,
+    billingDocumentRepo,
     rbacService,
   });
   const auditQueryService = createAuditQueryService({
@@ -375,6 +378,7 @@ export const createContainer = (
     invoiceRepo,
     paymentRepo,
     depositRepo,
+    billingDocumentRepo,
     expenseRepo,
     reportService,
   });

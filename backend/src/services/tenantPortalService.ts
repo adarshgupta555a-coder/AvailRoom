@@ -1,4 +1,5 @@
 import { forbidden, notFound } from "../errors/appError.js";
+import type { IBillingDocumentRepository } from "../interfaces/billingDocument.js";
 import type { IRbacService } from "../interfaces/rbac.js";
 import type {
   ITenantPortalRepository,
@@ -14,6 +15,7 @@ import { renderInvoicePdf, renderPaymentReceiptPdf } from "./pdfRenderers.js";
 
 export interface TenantPortalServiceDeps {
   tenantPortalRepo: ITenantPortalRepository;
+  billingDocumentRepo: IBillingDocumentRepository;
   rbacService: IRbacService;
 }
 
@@ -118,7 +120,11 @@ export const createTenantPortalService = (
   },
 
   async getInvoicePdf(userId: string, invoiceId: string): Promise<Buffer> {
-    return renderInvoicePdf(await this.getInvoiceDetail(userId, invoiceId));
+    const invoice = await this.getInvoiceDetail(userId, invoiceId);
+    return renderInvoicePdf(
+      invoice,
+      await deps.billingDocumentRepo.getInvoiceContext(invoice)
+    );
   },
 
   async getPaymentReceiptPdf(
@@ -133,7 +139,10 @@ export const createTenantPortalService = (
     if (!payment) {
       throw notFound("Payment not found");
     }
-    return renderPaymentReceiptPdf({ ...payment, status: "POSTED" });
+    return renderPaymentReceiptPdf(
+      { ...payment, status: "POSTED" },
+      await deps.billingDocumentRepo.getReceiptContext(payment)
+    );
   },
 
   async getDeposit(userId: string): Promise<PortalDepositSummary> {

@@ -36,6 +36,7 @@ Paths and the `{ success, data, meta }` response format are unchanged. New field
 - `POST /api/v1/invoices/draft`: `dueDate` is now optional. By default it is the tenancy's `dueDay` in the billing month, the issue date if that day has passed, or 7 days after the issue date if no `dueDay` is set.
 - `GET /api/v1/tenant/me/invoices/:id/pdf`: the tenant's own issued invoice.
 - `GET /api/v1/tenant/me/payments/:id/pdf`: the tenant's own payment receipt. Reversed payments return 404.
+- **New invoice and receipt PDF design**, for owners and tenants. URLs and file names are unchanged, so the app needs no change. The PDFs now show names, mobile numbers, room, property address, meter readings and payments received.
 - `GET /api/v1/tenant/me/tenancy` also returns `dueDay` and `visibility: { showOutstanding, showDeposit, showDueDates }`.
 - `PATCH /api/v1/tenancies/:id/portal-visibility` (owner): send any of those three switches. All default to `true`. The app must hide the data; the API still returns it.
 - `PATCH /api/v1/admin/owners/:id/status` (Super Admin): `{ "status": "SUSPENDED", "reason": "..." }` or `{ "status": "ACTIVE" }`. Returns `owner: { id, status, suspendedAt }`. The admin owner list and detail also return `status` and `suspendedAt`.
@@ -44,6 +45,6 @@ Paths and the `{ success, data, meta }` response format are unchanged. New field
 ## Not changed
 
 - New owners can still log in straight after registering; there is no approval step before first login.
-- Meter readings and rates are not in the tenant's bill detail (marked optional in the request).
+- Meter readings and rates are not in the tenant's bill detail API (marked optional in the request). They are printed on the invoice PDF.
 
 Swagger at `/api/docs` now matches the routes.

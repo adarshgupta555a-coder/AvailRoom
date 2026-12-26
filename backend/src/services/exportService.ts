@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { notFound } from "../errors/appError.js";
+import type { IBillingDocumentRepository } from "../interfaces/billingDocument.js";
 import type { IDepositRepository } from "../interfaces/deposit.js";
 import type { IExpenseRepository } from "../interfaces/expense.js";
 import type { IInvoiceRepository } from "../interfaces/invoice.js";
@@ -23,6 +24,7 @@ export interface ExportServiceDeps {
   invoiceRepo: IInvoiceRepository;
   paymentRepo: IPaymentRepository;
   depositRepo: IDepositRepository;
+  billingDocumentRepo: IBillingDocumentRepository;
   expenseRepo: IExpenseRepository;
   reportService: IFinancialReportService;
 }
@@ -50,7 +52,10 @@ export const createExportService = (
       throw notFound("Invoice not found");
     }
 
-    return renderInvoicePdf(invoice);
+    return renderInvoicePdf(
+      invoice,
+      await deps.billingDocumentRepo.getInvoiceContext(invoice)
+    );
   },
 
   async exportPaymentReceiptPdf(
@@ -62,7 +67,10 @@ export const createExportService = (
       throw notFound("Payment not found");
     }
 
-    return renderPaymentReceiptPdf(payment);
+    return renderPaymentReceiptPdf(
+      payment,
+      await deps.billingDocumentRepo.getReceiptContext(payment)
+    );
   },
 
   async exportDepositStatementPdf(

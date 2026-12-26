@@ -313,7 +313,39 @@ const createModule7TestEnv = (
             (t) => t.id === where.id && t.ownerId === where.ownerId
           ) ?? null
       ),
+      findUnique: vi.fn(({ where }: { where: { id: string } }) => {
+        const t = store.tenancies.find((x) => x.id === where.id);
+        return t
+          ? {
+              tenant: {
+                loginUser: { name: t.tenantName, mobile_no: "9000000001" },
+                owner: { name: "Owner A", mobile_no: "9000000002" },
+              },
+              occupancies: store.occupancies
+                .filter((o) => o.tenancyId === t.id)
+                .map((o) => {
+                  const room = store.rooms.find((r) => r.id === o.roomId)!;
+                  return {
+                    room: {
+                      number: room.number,
+                      property: {
+                        name: store.properties.find(
+                          (p) => p.id === room.property_id
+                        )!.name,
+                        addressLine1: "14 Gokhale Road",
+                        addressLine2: null,
+                        city: "Mumbai",
+                        state: null,
+                        postalCode: "400028",
+                      },
+                    },
+                  };
+                }),
+            }
+          : null;
+      }),
     },
+    utilityCharge: { findMany: vi.fn().mockResolvedValue([]) },
     invoice: {
       findMany: vi.fn(
         ({
@@ -371,6 +403,8 @@ const createModule7TestEnv = (
                 id: inv.id,
                 tenancyId: inv.tenancyId,
                 status: inv.status,
+                billingYear: inv.billingYear,
+                billingMonth: inv.billingMonth,
               },
               paymentAllocations: store.paymentAllocations
                 .filter((a) => a.invoiceItemId === i.id)
@@ -390,7 +424,8 @@ const createModule7TestEnv = (
           take,
         }: {
           where: {
-            tenancy: { ownerId: string };
+            tenancy?: { ownerId: string };
+            tenancyId?: string;
             status?: PaymentStatus;
             paidOn?: { gte?: Date; lt?: Date; lte?: Date };
           };
@@ -400,7 +435,11 @@ const createModule7TestEnv = (
           const filtered = store.payments
             .filter((p) => {
               const t = store.tenancies.find((x) => x.id === p.tenancyId);
-              if (!t || t.ownerId !== where.tenancy.ownerId) return false;
+              if (!t) return false;
+              if (where.tenancy && t.ownerId !== where.tenancy.ownerId)
+                return false;
+              if (where.tenancyId && p.tenancyId !== where.tenancyId)
+                return false;
               if (where.status && p.status !== where.status) return false;
               if (where.paidOn?.gte && p.paidOn < where.paidOn.gte)
                 return false;
