@@ -1,0 +1,468 @@
+.billing {
+  position: relative;
+  /* alternating band: Features → Roles (tint) → Steps → Billing (tint) → FAQ */
+  background: var(--bg-2);
+  border-block: 1px solid var(--border);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: var(--space-9);
+  align-items: center;
+}
+
+/* ---------- copy ---------- */
+.copy {
+  min-width: 0;
+}
+
+.title {
+  margin-top: var(--space-4);
+  font-size: var(--fs-h2);
+  font-weight: 800;
+}
+
+.lead {
+  margin-top: var(--space-4);
+  max-width: 540px;
+  font-size: var(--fs-lg);
+  color: var(--text-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-7);
+}
+
+.stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    border-color 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+}
+
+.stat::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--space-5);
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--gradient-brand);
+}
+
+.stat:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.statValue {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 1.5rem + 1.4vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: var(--tracking-display);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.statValue em {
+  font-style: normal;
+  font-size: 0.55em;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.statLabel {
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* ---------- invoice visual ---------- */
+.visual {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.glow {
+  position: absolute;
+  inset: 8% 4%;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--brand) 30%, transparent), transparent),
+    radial-gradient(closest-side at 80% 80%, color-mix(in srgb, var(--accent) 22%, transparent), transparent);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+.parallax {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  transform: translate3d(0, var(--parallax, 0px), 0);
+  will-change: transform;
+}
+
+.card {
+  position: relative;
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.head small {
+  display: block;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.head b {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--gold);
+  background: var(--gold-soft);
+  transition:
+    color 0.4s var(--ease),
+    background-color 0.4s var(--ease);
+}
+
+.status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.statusPaid {
+  color: var(--success-ink);
+  background: var(--success-soft);
+}
+
+/* meter reading chip — flows in from outside the card, then points at its line */
+.reading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--brand-soft);
+  opacity: 0;
+  transform: translate3d(-56px, -12px, 0) scale(0.92);
+  transition:
+    opacity 0.6s var(--ease),
+    transform 0.9s var(--ease-spring);
+}
+
+.readingIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--gold-soft);
+  font-size: 1.05rem;
+}
+
+.readingText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.readingText small {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.readingText b {
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.readingArrow {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--brand);
+  opacity: 0;
+}
+
+.card[data-phase="1"] .reading,
+.card[data-phase="2"] .reading,
+.card[data-phase="3"] .reading,
+.card[data-phase="4"] .reading {
+  opacity: 1;
+  transform: none;
+}
+
+.card[data-phase="1"] .readingArrow,
+.card[data-phase="2"] .readingArrow {
+  animation: nudge 0.9s var(--ease) infinite;
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(-3px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(3px);
+  }
+}
+
+.lines {
+  margin-top: var(--space-4);
+}
+
+.lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition:
+    opacity 0.5s var(--ease),
+    transform 0.6s var(--ease);
+  transition-delay: calc(var(--li, 0) * 150ms);
+}
+
+.lines li b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.card[data-phase="2"] .lines li,
+.card[data-phase="3"] .lines li,
+.card[data-phase="4"] .lines li {
+  opacity: 1;
+  transform: none;
+}
+
+/* the metered line lights up as the reading lands in it */
+.lineMeter {
+  position: relative;
+}
+
+.lineMeter::before {
+  content: "";
+  position: absolute;
+  inset: 2px -10px;
+  border-radius: var(--radius-sm);
+  background: var(--gold-soft);
+  opacity: 0;
+  z-index: -1;
+}
+
+.card[data-phase="2"] .lineMeter::before {
+  animation: flash 1.4s var(--ease) 0.25s both;
+}
+
+@keyframes flash {
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.lines,
+.lines li {
+  isolation: isolate;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+.total span {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.total b {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 1.35rem + 1vw, 2rem);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.footMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.pdf svg {
+  width: 16px;
+  height: 16px;
+  color: var(--brand);
+}
+
+.paidVia {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* reserved slot — the stamp never covers an amount */
+.stampSlot {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 112px;
+  height: 56px;
+}
+
+.stamp {
+  padding: 6px 14px;
+  border: 3px solid var(--success-ink);
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--success-ink);
+  background: var(--success-soft);
+  opacity: 0;
+  transform: rotate(-12deg) scale(2.4);
+  transition:
+    opacity 0.25s var(--ease),
+    transform 0.55s var(--ease-spring);
+}
+
+.card[data-phase="4"] .stamp {
+  opacity: 1;
+  transform: rotate(-12deg) scale(1);
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+
+@media (max-width: 480px) {
+  .card {
+    padding: var(--space-5);
+  }
+
+  .stat {
+    padding: var(--space-4);
+  }
+
+  .reading {
+    transform: translate3d(-24px, -8px, 0) scale(0.94);
+  }
+
+  .stampSlot {
+    width: 96px;
+  }
+
+  .stamp {
+    font-size: 1.05rem;
+    padding: 4px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parallax {
+    transform: none;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}

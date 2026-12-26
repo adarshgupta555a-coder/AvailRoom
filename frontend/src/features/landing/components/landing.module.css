@@ -1,0 +1,431 @@
+/*
+ * Landing design system. Tokens live on .page so every section module can
+ * read them with var(). Light is the default; dark applies when the system
+ * prefers it (and no explicit choice was made) or when data-theme="dark".
+ */
+.page {
+  /* brand */
+  --brand: #6c3fd8;
+  --brand-strong: #4b22b0;
+  --brand-2: #8b5cf6;
+  --accent: #ff6b5b;
+  --accent-2: #ff9a62;
+  --gold: #f5a524;
+  --success: #12b886;
+  --success-ink: #0a7f5c; /* AA-safe success text on light surfaces */
+
+  /* surfaces & text — light */
+  --bg: #faf9ff;
+  --bg-2: #f3effd;
+  --surface: #ffffff;
+  --surface-2: #f6f3fe;
+  --surface-glass: rgba(255, 255, 255, 0.72);
+  --border: #e9e4f5;
+  --border-strong: #d6ccf3;
+  --text: #17112a;
+  --text-2: #5b5370;
+  --text-3: #6f6885;
+  --on-brand: #ffffff;
+  --brand-soft: #efe9fe;
+  --accent-soft: #ffece9;
+  --gold-soft: #fff4dc;
+  --success-soft: #e3f8f1;
+  --hero-bg:
+    radial-gradient(60% 60% at 85% 10%, rgba(139, 92, 246, 0.18), transparent 70%),
+    radial-gradient(50% 50% at 10% 90%, rgba(255, 107, 91, 0.12), transparent 70%),
+    linear-gradient(180deg, #f6f2ff 0%, var(--bg) 100%);
+  --grid-line: rgba(108, 63, 216, 0.07);
+  --shadow-sm: 0 1px 2px rgba(23, 17, 42, 0.06), 0 2px 8px rgba(23, 17, 42, 0.04);
+  --shadow-md: 0 12px 32px -12px rgba(76, 44, 160, 0.22);
+  --shadow-lg: 0 40px 80px -32px rgba(76, 44, 160, 0.38);
+  --shadow-brand: 0 12px 28px -10px rgba(108, 63, 216, 0.6);
+  --shadow-brand-lg: 0 18px 36px -10px rgba(108, 63, 216, 0.72);
+  /* borders on photos and brand-coloured panels (same in both themes) */
+  --border-inverse: rgba(255, 255, 255, 0.22);
+  --border-inverse-strong: rgba(255, 255, 255, 0.45);
+  --gradient-brand: linear-gradient(135deg, var(--brand-2) 0%, var(--brand) 50%, var(--brand-strong) 100%);
+  --gradient-accent: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  --gradient-text: linear-gradient(90deg, var(--brand) 0%, var(--accent) 55%, var(--gold) 100%);
+
+  /* type */
+  --font-display: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* micro (mock UI only) → body → display; one step per role */
+  --fs-2xs: 0.7rem;
+  --fs-xs: 0.78rem;
+  --fs-sm: 0.875rem;
+  --fs-body-sm: clamp(0.94rem, 0.9rem + 0.15vw, 1rem); /* card body copy */
+  --fs-base: 1rem;
+  --fs-lg: clamp(1.05rem, 0.98rem + 0.3vw, 1.2rem);
+  --fs-h3: clamp(1.15rem, 1.05rem + 0.4vw, 1.35rem);
+  --fs-display-3: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem); /* panel / feature headings */
+  --fs-h2: clamp(1.9rem, 1.4rem + 2.2vw, 3rem);
+  --fs-h1: clamp(2.4rem, 1.6rem + 3.8vw, 4.4rem);
+  --lh-tight: 1.1;
+  --lh-heading: 1.2;
+  --lh-body: 1.6;
+  --tracking-display: -0.03em; /* h1 / h2 */
+  --tracking-tight: -0.02em; /* h3 and smaller headings */
+  --tracking-caps: 0.1em; /* uppercase labels, eyebrows */
+  --measure: 65ch;
+
+  /* spacing (8pt scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+  --section-y: clamp(72px, 9vw, 128px);
+  --gutter: clamp(16px, 4vw, 32px);
+  --container: 1200px;
+
+  /* shape & motion */
+  /* radius scale — nested elements step down one level (inner ≈ outer − padding) */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+  --radius-btn: 14px; /* every button / store badge, matches the app's buttonRadius */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur: 0.8s;
+
+  color-scheme: light;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  overflow-x: clip;
+  transition:
+    background-color 0.5s var(--ease),
+    color 0.5s var(--ease);
+}
+
+/* Dark tokens. The @media copy below must stay in sync: a media-gated rule cannot share
+   a selector list with an ungated one, so the duplication is intentional. */
+.page[data-theme="dark"] {
+  --brand: #9b7bff;
+  --brand-strong: #7c55f0;
+  --brand-2: #b79cff;
+  --accent: #ff7d6e;
+  --bg: #0b0814;
+  --bg-2: #120d20;
+  --surface: #151022;
+  --surface-2: #1c1530;
+  --surface-glass: rgba(21, 16, 34, 0.7);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(183, 156, 255, 0.32);
+  --text: #f4f1fb;
+  --text-2: #b1a8c6;
+  --text-3: #8a82a3;
+  --brand-soft: rgba(155, 123, 255, 0.14);
+  --accent-soft: rgba(255, 125, 110, 0.14);
+  --gold-soft: rgba(245, 165, 36, 0.14);
+  --success-soft: rgba(18, 184, 134, 0.14);
+  --success-ink: #12b886;
+  --hero-bg:
+    radial-gradient(60% 60% at 85% 0%, rgba(124, 85, 240, 0.35), transparent 70%),
+    radial-gradient(50% 50% at 0% 100%, rgba(255, 107, 91, 0.16), transparent 70%),
+    linear-gradient(180deg, #120b24 0%, var(--bg) 100%);
+  --grid-line: rgba(255, 255, 255, 0.045);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 40px 80px -32px rgba(0, 0, 0, 0.75);
+  --gradient-brand: linear-gradient(135deg, #8b5cf6 0%, #6c3fd8 50%, #4b22b0 100%);
+  --gradient-text: linear-gradient(90deg, #c4b1ff 0%, #ff8a7a 55%, #ffc15e 100%);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  .page:not([data-theme="light"]):not([data-theme="dark"]) {
+    --brand: #9b7bff;
+    --brand-strong: #7c55f0;
+    --brand-2: #b79cff;
+    --accent: #ff7d6e;
+    --bg: #0b0814;
+    --bg-2: #120d20;
+    --surface: #151022;
+    --surface-2: #1c1530;
+    --surface-glass: rgba(21, 16, 34, 0.7);
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(183, 156, 255, 0.32);
+    --text: #f4f1fb;
+    --text-2: #b1a8c6;
+    --text-3: #8a82a3;
+    --brand-soft: rgba(155, 123, 255, 0.14);
+    --accent-soft: rgba(255, 125, 110, 0.14);
+    --gold-soft: rgba(245, 165, 36, 0.14);
+    --success-soft: rgba(18, 184, 134, 0.14);
+    --success-ink: #12b886;
+    --hero-bg:
+      radial-gradient(60% 60% at 85% 0%, rgba(124, 85, 240, 0.35), transparent 70%),
+      radial-gradient(50% 50% at 0% 100%, rgba(255, 107, 91, 0.16), transparent 70%),
+      linear-gradient(180deg, #120b24 0%, var(--bg) 100%);
+    --grid-line: rgba(255, 255, 255, 0.045);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 40px 80px -32px rgba(0, 0, 0, 0.75);
+    --gradient-brand: linear-gradient(135deg, #8b5cf6 0%, #6c3fd8 50%, #4b22b0 100%);
+    --gradient-text: linear-gradient(90deg, #c4b1ff 0%, #ff8a7a 55%, #ffc15e 100%);
+    color-scheme: dark;
+  }
+}
+
+.page :where(h1, h2, h3, h4, p, ul, ol, figure) {
+  margin: 0;
+}
+
+.page :where(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+  color: var(--text);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--lh-heading);
+  text-wrap: balance;
+}
+
+.page :where(h1, h2) {
+  letter-spacing: var(--tracking-display);
+  line-height: var(--lh-tight);
+}
+
+/* no orphans in running copy */
+.page :where(p, li, dd) {
+  text-wrap: pretty;
+}
+
+.page :where(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+.page :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.page :where(button) {
+  font: inherit;
+}
+
+.page :where(img) {
+  display: block;
+  max-width: 100%;
+}
+
+.page :where(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+
+/* ---------- layout primitives ---------- */
+.container {
+  width: 100%;
+  max-width: calc(var(--container) + var(--gutter) * 2);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section {
+  padding-block: var(--section-y);
+}
+
+.sectionHead {
+  max-width: 680px;
+  margin: 0 auto var(--space-8);
+  text-align: center;
+}
+
+.sectionHeadLeft {
+  margin-inline: 0;
+  text-align: left;
+}
+
+.sectionHead h2 {
+  font-size: var(--fs-h2);
+  font-weight: 800;
+  margin-top: var(--space-4);
+}
+
+.sectionHead p {
+  max-width: 60ch;
+  margin-top: var(--space-4);
+  margin-inline: auto;
+  font-size: var(--fs-lg);
+  color: var(--text-2);
+}
+
+.sectionHeadLeft p {
+  margin-inline: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1px solid var(--border);
+}
+
+.gradientText {
+  background: var(--gradient-text);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradientShift 8s ease-in-out infinite alternate;
+}
+
+@keyframes gradientShift {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  font-family: var(--font-display);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.35s var(--ease),
+    box-shadow 0.35s var(--ease),
+    background-color 0.35s var(--ease),
+    border-color 0.35s var(--ease);
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.btnPrimary {
+  color: var(--on-brand);
+  background: var(--gradient-brand);
+  box-shadow: var(--shadow-brand);
+}
+
+.btnPrimary:hover {
+  box-shadow: var(--shadow-brand-lg);
+}
+
+.btnSecondary {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.btnSecondary:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.btnArrow {
+  transition: transform 0.35s var(--ease);
+}
+
+.btn:hover .btnArrow {
+  transform: translateX(4px);
+}
+
+/* ---------- scroll reveal (driven by useReveal) ---------- */
+.page [data-reveal] {
+  opacity: 0;
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    filter var(--dur) var(--ease);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+
+.page [data-reveal="up"] {
+  transform: translate3d(0, 40px, 0);
+}
+
+.page [data-reveal="left"] {
+  transform: translate3d(-48px, 0, 0);
+}
+
+.page [data-reveal="right"] {
+  transform: translate3d(48px, 0, 0);
+}
+
+.page [data-reveal="scale"] {
+  transform: scale(0.92);
+}
+
+.page [data-reveal="blur"] {
+  filter: blur(12px);
+  transform: translate3d(0, 24px, 0);
+}
+
+.page [data-reveal][data-revealed] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* Lenis base styles */
+:global(html.lenis),
+:global(html.lenis body) {
+  height: auto;
+}
+
+:global(.lenis.lenis-smooth) {
+  scroll-behavior: auto !important;
+}
+
+:global(.lenis.lenis-smooth [data-lenis-prevent]) {
+  overscroll-behavior: contain;
+}
+
+:global(.lenis.lenis-stopped) {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+
+  .page [data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}

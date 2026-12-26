@@ -1,0 +1,590 @@
+.section {
+  --role: var(--brand);
+  --role-soft: var(--brand-soft);
+  /* role colour darkened (light) / lightened (dark) toward text for legible small labels */
+  --role-ink: color-mix(in srgb, var(--role) 68%, var(--text));
+  position: relative;
+  background: var(--bg-2);
+  border-block: 1px solid var(--border);
+}
+
+.section[data-role="tenant"] {
+  --role: var(--accent);
+  --role-soft: var(--accent-soft);
+}
+
+.section[data-role="admin"] {
+  --role: var(--gold);
+  --role-soft: var(--gold-soft);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+/* ---------- segmented control ---------- */
+.tabsWrap {
+  display: flex;
+  justify-content: center;
+}
+
+.tabs {
+  position: relative;
+  display: inline-flex;
+  padding: var(--space-1);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 1px 2px rgba(23, 17, 42, 0.04);
+}
+
+.indicator {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: 0;
+  width: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--role) 30%, var(--border));
+  box-shadow:
+    var(--shadow-sm),
+    0 8px 24px -12px color-mix(in srgb, var(--role) 70%, transparent);
+  will-change: transform, width;
+}
+
+.indicator[data-ready] {
+  transition:
+    transform 0.6s var(--ease),
+    width 0.6s var(--ease),
+    border-color 0.6s var(--ease),
+    box-shadow 0.6s var(--ease);
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  transition: color 0.4s var(--ease);
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--text);
+}
+
+.progressTrack {
+  position: absolute;
+  left: var(--space-5);
+  right: var(--space-5);
+  bottom: 7px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--role) 16%, transparent);
+  overflow: hidden;
+}
+
+.progress {
+  display: block;
+  height: 100%;
+  background: var(--role);
+  border-radius: inherit;
+  transform-origin: left center;
+  animation-name: progress;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- layout ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-7);
+  align-items: center;
+}
+
+@media (min-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--space-8);
+  }
+}
+
+/* All panels share one grid cell, so the stack is always as tall as the
+   tallest panel: no layout jump when content swaps. */
+.panels {
+  display: grid;
+}
+
+.panel {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-self: center;
+}
+
+.panel[data-state="idle"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel[data-state="enter"] {
+  animation: panelIn 0.7s var(--ease) 0.12s both;
+}
+
+.panel[data-state="exit"] {
+  pointer-events: none;
+  animation: panelOut 0.45s var(--ease) both;
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--dir, 1) * 48px), 0, 0);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes panelOut {
+  from {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--dir, 1) * -40px), 0, 0);
+    filter: blur(6px);
+    visibility: hidden;
+  }
+}
+
+.kicker {
+  align-self: flex-start;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--role-ink);
+  background: var(--role-soft);
+  transition:
+    color 0.6s var(--ease),
+    background-color 0.6s var(--ease);
+}
+
+.title {
+  font-size: var(--fs-display-3);
+  font-weight: 800;
+}
+
+.body {
+  color: var(--text-2);
+  font-size: var(--fs-lg);
+}
+
+.points {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.points li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.panel[data-state="enter"] .points li {
+  animation: pointIn 0.6s var(--ease) both;
+  animation-delay: calc(0.3s + var(--j, 0) * 80ms);
+}
+
+@keyframes pointIn {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--dir, 1) * 20px), 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: var(--radius-xs);
+  color: var(--role-ink);
+  background: var(--role-soft);
+  transition:
+    color 0.6s var(--ease),
+    background-color 0.6s var(--ease);
+}
+
+/* ---------- device frame ---------- */
+.visual {
+  position: relative;
+  padding: var(--space-4);
+}
+
+.glow {
+  position: absolute;
+  inset: 8% 6%;
+  border-radius: 50%;
+  background-color: var(--role);
+  opacity: 0.38;
+  filter: blur(64px);
+  transition: background-color 0.9s var(--ease);
+  pointer-events: none;
+}
+
+.device {
+  position: relative;
+  border-radius: var(--radius-xl);
+  padding: var(--space-3);
+  background: var(--surface-glass);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.deviceBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.deviceBar > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.deviceBar > span:first-child {
+  background: var(--role);
+  transition: background-color 0.6s var(--ease);
+}
+
+.deviceLabel {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+  animation: labelIn 0.5s var(--ease) both;
+}
+
+@keyframes labelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.screen {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(70% 70% at 50% 100%, color-mix(in srgb, var(--role) 14%, transparent), transparent 70%),
+    var(--surface-2);
+  border: 1px solid var(--border);
+  /* Height follows the tallest stacked mock, so tab switches don't jump. */
+  min-height: 280px;
+}
+
+.shot {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: clamp(12px, 4%, 32px);
+  min-width: 0;
+}
+
+/* ---------- role mockups ---------- */
+.mock {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.4vw, 10px);
+  width: 100%;
+  max-width: 420px;
+  padding: clamp(12px, 2.4vw, 18px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-size: clamp(0.7rem, 0.66rem + 0.2vw, 0.8rem);
+  line-height: 1.35;
+}
+
+.mockHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mockHead small,
+.mockHero small,
+.mockStats small,
+.mockWho small {
+  display: block;
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+}
+
+.mockHead strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(0.8rem, 0.74rem + 0.3vw, 0.95rem);
+  color: var(--text);
+}
+
+.mockPill {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.mockPill[data-tone="success"] {
+  color: var(--success-ink);
+  background: var(--success-soft);
+}
+
+.mockPill[data-tone="gold"] {
+  color: color-mix(in srgb, var(--gold) 60%, var(--text));
+  background: var(--gold-soft);
+}
+
+.mockHero {
+  padding: clamp(10px, 2vw, 14px);
+  border-radius: var(--radius-sm);
+  color: #fff;
+  background: var(--gradient-brand);
+}
+
+.mockHero small {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.mockHero b {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 0.95rem + 0.8vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+
+.mockBar {
+  display: block;
+  height: 5px;
+  margin-top: 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.mockBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold), var(--accent-2));
+}
+
+.mockStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mockStats span {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+}
+
+.mockStats b,
+.mockRow b,
+.mockWho b {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mockStats b[data-tone="accent"] {
+  color: var(--accent);
+}
+
+.mockRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 0;
+  border-top: 1px dashed var(--border);
+}
+
+.mockRow > span:first-child {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.mockWho small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mockRow em {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-style: normal;
+  font-weight: 600;
+  color: var(--success-ink);
+  background: var(--success-soft);
+}
+
+.mockRow em[data-status="due"] {
+  color: color-mix(in srgb, var(--accent) 75%, var(--text));
+  background: var(--accent-soft);
+}
+
+.mockRow em[data-status="new"] {
+  color: color-mix(in srgb, var(--gold) 60%, var(--text));
+  background: var(--gold-soft);
+}
+
+.mockBtn {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: var(--on-brand);
+  background: var(--gradient-brand);
+}
+
+.shot[data-state="idle"] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.shot[data-state="enter"] {
+  animation: shotIn 0.8s var(--ease) 0.08s both;
+}
+
+.shot[data-state="exit"] {
+  animation: shotOut 0.5s var(--ease) both;
+}
+
+@keyframes shotIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translate3d(calc(var(--dir, 1) * 24px), 0, 0);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes shotOut {
+  from {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.06) translate3d(calc(var(--dir, 1) * -24px), 0, 0);
+    filter: blur(10px);
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 520px) {
+  .tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .tab {
+    flex: 1 1 0;
+    padding: 0 var(--space-3);
+  }
+
+  .progressTrack {
+    left: var(--space-4);
+    right: var(--space-4);
+  }
+
+  .visual {
+    padding: 0;
+  }
+}

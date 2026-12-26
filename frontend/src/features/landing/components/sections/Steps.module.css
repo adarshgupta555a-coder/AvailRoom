@@ -1,0 +1,210 @@
+.section {
+  --node: 48px;
+  --row-gap: var(--space-5);
+  position: relative;
+}
+
+/* ---------- mobile / tablet: vertical timeline ---------- */
+.timeline {
+  position: relative;
+  display: grid;
+  gap: var(--row-gap);
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.step {
+  --fill: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--node) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  align-items: start;
+}
+
+/* connector from this node's centre to the next node's centre */
+.line {
+  position: absolute;
+  left: calc(var(--node) / 2 - 1px);
+  top: calc(var(--node) / 2);
+  width: 2px;
+  height: calc(100% + var(--row-gap));
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.step:last-child .line {
+  display: none;
+}
+
+.lineFill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--brand-2), var(--brand));
+  transform: scaleY(var(--fill));
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--node);
+  height: var(--node);
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-base);
+  transition:
+    background-color 0.5s var(--ease),
+    border-color 0.5s var(--ease),
+    color 0.5s var(--ease),
+    box-shadow 0.5s var(--ease),
+    transform 0.6s var(--ease-spring);
+}
+
+.node::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity 0.5s var(--ease),
+    transform 0.6s var(--ease);
+}
+
+.step[data-lit] .node {
+  background: var(--gradient-brand);
+  border-color: transparent;
+  color: var(--on-brand);
+  box-shadow: var(--shadow-brand);
+  transform: scale(1.06);
+}
+
+.step[data-lit] .node::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.nodeNum {
+  line-height: 1;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.step[data-lit] .card {
+  border-color: color-mix(in srgb, var(--brand) 28%, var(--border));
+  box-shadow: var(--shadow-md);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+
+.label {
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  color: var(--brand);
+  background: var(--brand-soft);
+  transition:
+    background-color 0.5s var(--ease),
+    color 0.5s var(--ease);
+}
+
+.step[data-lit] .icon {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.title {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+.body {
+  color: var(--text-2);
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body);
+}
+
+@media (max-width: 400px) {
+  .section {
+    --node: 40px;
+  }
+
+  .step {
+    column-gap: var(--space-3);
+  }
+
+  .card {
+    padding: var(--space-5);
+  }
+}
+
+/* ---------- desktop: horizontal timeline ---------- */
+@media (min-width: 960px) {
+  .section {
+    --row-gap: var(--space-5);
+  }
+
+  .timeline {
+    max-width: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--row-gap);
+    row-gap: 0;
+  }
+
+  .step {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: var(--space-5);
+  }
+
+  .line {
+    left: calc(var(--node) / 2);
+    top: calc(var(--node) / 2 - 1px);
+    width: calc(100% + var(--row-gap));
+    height: 2px;
+  }
+
+  .lineFill {
+    background: linear-gradient(90deg, var(--brand-2), var(--brand));
+    transform: scaleX(var(--fill));
+    transform-origin: left center;
+  }
+}

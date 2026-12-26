@@ -1,0 +1,349 @@
+.header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 0.5s var(--ease),
+    border-color 0.5s var(--ease),
+    box-shadow 0.5s var(--ease),
+    transform 0.6s var(--ease);
+}
+
+.header[data-scrolled] {
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  border-bottom-color: var(--border);
+  box-shadow: 0 8px 24px -18px rgba(23, 17, 42, 0.35);
+}
+
+.header[data-hidden] {
+  transform: translate3d(0, -100%, 0);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  height: 72px;
+  transition: height 0.5s var(--ease);
+}
+
+.header[data-scrolled] .inner {
+  height: 64px;
+}
+
+/* ---------- brand ---------- */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.brand img {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-brand);
+  transition: transform 0.5s var(--ease-spring);
+}
+
+.brand:hover img {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+}
+
+.wordmark b {
+  font-weight: 800;
+  color: var(--brand);
+}
+
+/* ---------- desktop links ---------- */
+.links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.link {
+  position: relative;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+  transition: color 0.3s var(--ease);
+}
+
+.link::after {
+  content: "";
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--gradient-text);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.45s var(--ease);
+}
+
+.link:hover,
+.link[aria-current] {
+  color: var(--text);
+}
+
+.link:hover::after,
+.link[aria-current]::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* ---------- actions ---------- */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cta {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  font-size: var(--fs-sm);
+}
+
+.themeBtn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.3s var(--ease),
+    background-color 0.3s var(--ease),
+    transform 0.3s var(--ease);
+}
+
+.themeBtn:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.sun,
+.moon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition:
+    transform 0.6s var(--ease-spring),
+    opacity 0.4s var(--ease);
+}
+
+.sun {
+  color: var(--gold);
+}
+
+.moon {
+  color: var(--brand);
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+
+.themeBtn[data-dark] .sun {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.4);
+}
+
+.themeBtn[data-dark] .moon {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- burger ---------- */
+.burger {
+  display: none;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.3s var(--ease);
+}
+
+.burger:hover {
+  border-color: var(--border-strong);
+}
+
+.burger span {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text);
+  transition:
+    transform 0.45s var(--ease),
+    top 0.45s var(--ease);
+}
+
+.burger span:first-child {
+  top: 17px;
+}
+
+.burger span:last-child {
+  top: 25px;
+}
+
+.burger[data-open] span:first-child {
+  top: 21px;
+  transform: rotate(45deg);
+}
+
+.burger[data-open] span:last-child {
+  top: 21px;
+  transform: rotate(-45deg);
+}
+
+/* ---------- mobile sheet ---------- */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  background: var(--bg);
+  background-image: var(--hero-bg);
+  clip-path: inset(0 0 100% 0);
+  visibility: hidden;
+  transition:
+    clip-path 0.7s var(--ease),
+    visibility 0s linear 0.7s;
+}
+
+.sheet[data-open] {
+  clip-path: inset(0 0 0 0);
+  visibility: visible;
+  transition:
+    clip-path 0.7s var(--ease),
+    visibility 0s;
+}
+
+.sheetInner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-7);
+  padding-top: calc(72px + var(--space-6));
+  padding-bottom: var(--space-7);
+  overflow-y: auto;
+}
+
+.sheetLinks {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetLinks a,
+.sheetActions {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 0.5s var(--ease),
+    transform 0.6s var(--ease);
+}
+
+.sheet[data-open] .sheetLinks a,
+.sheet[data-open] .sheetActions {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(0.18s + var(--i, 0) * 60ms);
+}
+
+.sheetLinks a {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 1.2rem + 2vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+  transition: color 0.3s var(--ease);
+}
+
+.sheetLinks a:hover {
+  color: var(--brand);
+}
+
+.sheetLinks a small {
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.sheetLinks a[aria-current] {
+  color: var(--brand);
+}
+
+.sheetActions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* ---------- breakpoints ---------- */
+@media (max-width: 1179px) {
+  .wideOnly {
+    display: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .link {
+    padding-inline: var(--space-2);
+  }
+
+  .link::after {
+    left: var(--space-2);
+    right: var(--space-2);
+  }
+}
+
+@media (max-width: 899px) {
+  .links,
+  .desktopOnly {
+    display: none;
+  }
+
+  .burger {
+    display: block;
+  }
+}
+
+@media (min-width: 900px) {
+  .sheet {
+    display: none;
+  }
+}

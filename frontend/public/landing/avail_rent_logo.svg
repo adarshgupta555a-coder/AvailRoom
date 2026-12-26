@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="arBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset="0.55" stop-color="#6C3FD8"/><stop offset="1" stop-color="#4B22B0"/></linearGradient><radialGradient id="arGlow" cx="0.3" cy="0.2" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.2"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs><rect width="1024" height="1024" rx="230" fill="url(#arBg)"/><rect width="1024" height="1024" rx="230" fill="url(#arGlow)"/><defs>
+  <linearGradient id="arGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#F0A33A"/></linearGradient>
+</defs>
+<path d="M512 262 L330 436 V792 H694 V436 Z" fill="#FFFFFF" fill-opacity="0.18"/>
+<path d="M236 500 L512 236 L788 500" stroke="#FFFFFF" stroke-width="76" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M330 420 V792 H694 V420" stroke="#FFFFFF" stroke-width="76" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M436 754 V640 Q436 560 512 560 Q588 560 588 640 V754 Z" fill="url(#arGold)"/>
+<circle cx="512" cy="646" r="24" fill="#4B22B0"/>
+<path d="M500 658 H524 L532 712 H492 Z" fill="#4B22B0"/>
+<path d="M770 196 Q770 248 822 248 Q770 248 770 300 Q770 248 718 248 Q770 248 770 196 Z" fill="url(#arGold)"/>
+<circle cx="850" cy="340" r="14" fill="#FFFFFF" fill-opacity="0.7"/></svg>

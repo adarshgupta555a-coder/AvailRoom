@@ -1,0 +1,441 @@
+.spaces {
+  position: relative;
+  padding-bottom: var(--section-y);
+}
+
+/* =========================================================
+ * Cards
+ * ========================================================= */
+.cards {
+  position: relative;
+  z-index: 2;
+  padding-top: var(--space-8);
+}
+
+.hint {
+  margin-bottom: var(--space-5);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(280px, 320px));
+  grid-template-areas:
+    "pg flats flats"
+    "pg coliving student";
+  gap: var(--space-5);
+}
+
+.pg {
+  grid-area: pg;
+}
+
+.flats {
+  grid-area: flats;
+}
+
+.coliving {
+  grid-area: coliving;
+}
+
+.student {
+  grid-area: student;
+}
+
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-md);
+  color: #fff;
+  transition:
+    box-shadow 0.5s var(--ease),
+    opacity 0.3s var(--ease);
+}
+
+.card[data-open] {
+  opacity: 0;
+}
+
+.media {
+  position: absolute;
+  inset: -12% 0;
+  z-index: -2;
+  transform: translate3d(0, var(--parallax, 0px), 0);
+  will-change: transform;
+}
+
+.media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.02);
+  transition: transform 1.2s var(--ease);
+}
+
+.card:hover .media img,
+.card:focus-within .media img {
+  transform: scale(1.1);
+}
+
+.card:hover,
+.card:focus-within {
+  box-shadow: var(--shadow-lg);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(14, 8, 30, 0) 30%, rgba(14, 8, 30, 0.55) 62%, rgba(14, 8, 30, 0.9) 100%),
+    linear-gradient(135deg, rgba(108, 63, 216, 0.25), transparent 55%);
+}
+
+/* the flats photo has a bright sky behind the copy: start the scrim higher and darker */
+.flats .overlay {
+  background:
+    linear-gradient(180deg, rgba(14, 8, 30, 0.05) 0%, rgba(14, 8, 30, 0.6) 45%, rgba(14, 8, 30, 0.92) 100%),
+    linear-gradient(135deg, rgba(108, 63, 216, 0.25), transparent 55%);
+}
+
+.content {
+  width: 100%;
+  padding: var(--space-6);
+  text-shadow: 0 1px 12px rgba(14, 8, 30, 0.45);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-inverse);
+  background: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.index {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding-inline: 6px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  color: #4b22b0;
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+
+.content h3 {
+  margin-top: var(--space-3);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: #fff;
+}
+
+.pg .content h3 {
+  font-size: var(--fs-display-3);
+}
+
+.content p {
+  max-width: 420px;
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: #fff;
+}
+
+.moreArrow {
+  transition: transform 0.4s var(--ease);
+}
+
+.card:hover .moreArrow,
+.card:focus-within .moreArrow {
+  transform: translateX(4px);
+}
+
+/* invisible button covering the whole card */
+.cardBtn {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cardBtn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
+}
+
+/* =========================================================
+ * Detail dialog (FLIP: grows out of the clicked card)
+ * ========================================================= */
+.dialogRoot {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: var(--gutter);
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 6, 20, 0.62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+}
+
+.dialogRoot[data-shown] .backdrop {
+  opacity: 1;
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  width: min(980px, 100%);
+  height: min(620px, 86vh);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  transform-origin: 0 0;
+  transition: transform 0.5s var(--ease);
+}
+
+.panelMedia {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panelMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.panelMedia::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, rgba(14, 8, 30, 0.55));
+}
+
+.panelTag {
+  position: absolute;
+  left: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 1;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-inverse);
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-7) var(--space-6) var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition:
+    opacity 0.35s var(--ease),
+    transform 0.45s var(--ease);
+}
+
+.dialogRoot[data-shown] .panelBody {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.22s;
+}
+
+.panelBody h3 {
+  font-size: var(--fs-display-3);
+  font-weight: 800;
+}
+
+.panelLead {
+  font-size: var(--fs-lg);
+  color: var(--text-2);
+}
+
+.panelPoints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.panelPoints li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--fs-base);
+  color: var(--text);
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: var(--radius-xs);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.panelActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+.close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.35s var(--ease);
+}
+
+.close:hover {
+  transform: rotate(90deg);
+}
+
+/* ---------- tablet ---------- */
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 280px);
+    grid-template-areas:
+      "pg flats"
+      "pg coliving"
+      "student student";
+  }
+}
+
+/* ---------- mobile: horizontal scroll-snap row, bottom-sheet dialog ---------- */
+@media (max-width: 719px) {
+  .grid {
+    display: flex;
+    gap: var(--space-4);
+    margin-inline: calc(var(--gutter) * -1);
+    padding: var(--space-2) var(--gutter) var(--space-5);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .card {
+    flex: 0 0 min(82%, 320px);
+    height: 420px;
+    scroll-snap-align: start;
+  }
+
+  .content {
+    padding: var(--space-5);
+  }
+
+  .dialogRoot {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 34vh minmax(0, 1fr);
+    width: 100%;
+    height: 90vh;
+    height: 90svh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-bottom: 0;
+  }
+
+  .panelBody {
+    padding: var(--space-6) var(--gutter) var(--space-6);
+  }
+
+  .panelActions > * {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- reduced motion: no pinning, final state ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panelBody {
+    transition: none;
+  }
+}

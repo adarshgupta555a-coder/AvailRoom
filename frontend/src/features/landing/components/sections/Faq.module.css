@@ -1,0 +1,246 @@
+.faq {
+  position: relative;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: var(--space-9);
+  align-items: start;
+}
+
+.aside {
+  position: sticky;
+  top: 112px;
+  min-width: 0;
+}
+
+.aside > :first-child {
+  margin-bottom: var(--space-7);
+}
+
+/* ---------- contact card ---------- */
+.contact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.contactIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  color: var(--on-brand);
+  background: var(--gradient-brand);
+  box-shadow: var(--shadow-brand);
+}
+
+.contactIcon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.contactBody {
+  min-width: 0;
+}
+
+.contactBody h3 {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+.contactBody p {
+  margin-top: var(--space-1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.contactLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--brand);
+  overflow-wrap: anywhere;
+}
+
+.contactLink:hover > span {
+  transform: translateX(4px);
+}
+
+/* ---------- accordion ---------- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    border-color 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+}
+
+.item:hover {
+  border-color: var(--border-strong);
+}
+
+.itemOpen {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.question {
+  font-size: inherit;
+  letter-spacing: normal;
+}
+
+.question button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-4) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* plus that rotates into a minus */
+.icon {
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  transition:
+    background-color 0.35s var(--ease),
+    transform 0.5s var(--ease);
+}
+
+.icon::before,
+.icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  margin: -1px 0 0 -6px;
+  border-radius: 2px;
+  background: var(--brand);
+  transition:
+    transform 0.5s var(--ease),
+    background-color 0.35s var(--ease);
+}
+
+.icon::after {
+  transform: rotate(90deg);
+}
+
+.itemOpen .icon {
+  background: var(--brand);
+  transform: rotate(180deg);
+}
+
+.itemOpen .icon::before,
+.itemOpen .icon::after {
+  background: var(--on-brand);
+}
+
+.itemOpen .icon::after {
+  transform: rotate(0deg);
+}
+
+.panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.5s var(--ease);
+}
+
+.itemOpen .panel {
+  grid-template-rows: 1fr;
+}
+
+.panelInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panelInner p {
+  padding: 0 var(--space-5) var(--space-5);
+  max-width: 62ch;
+  color: var(--text-2);
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  transition:
+    opacity 0.35s var(--ease),
+    transform 0.5s var(--ease);
+}
+
+.itemOpen .panelInner p {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.1s;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+
+  /* mobile order: heading → questions → contact card */
+  .aside {
+    display: contents;
+  }
+
+  .aside > :first-child {
+    margin-bottom: 0;
+  }
+
+  .list {
+    order: 1;
+  }
+
+  .contact {
+    order: 2;
+  }
+}
+
+@media (max-width: 480px) {
+  .question button {
+    padding: var(--space-4);
+  }
+
+  .panelInner p {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+}

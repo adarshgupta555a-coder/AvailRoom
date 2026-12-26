@@ -1,0 +1,14 @@
+Landing page photos — free licences (Unsplash License / Pexels License: free for commercial use, no attribution required; credited here anyway).
+
+hero-bedroom-chennai.jpg   Unsplash — "A bed in a room" (Kolathur, Chennai) by Dinesh Lunked
+                           https://unsplash.com/photos/a-bed-in-a-room-3AcPFgudIWk
+pg-hostel-bunks.jpg        Unsplash — "Brown wooden bunk beds"
+                           https://unsplash.com/photos/brown-wooden-bunk-beds-kT-ZyaiwBe0
+rental-flats-building.jpg  Pexels — photo 439391
+                           https://www.pexels.com/photo/439391/
+coliving-lounge.jpg        Pexels — photo 1571460
+                           https://www.pexels.com/photo/1571460/
+student-room.jpg           Pexels — photo 271624
+                           https://www.pexels.com/photo/271624/
+
+Downloaded at 1400px width via unsplash.com/photos/<id>/download?w=1400 and images.pexels.com/photos/<id>/pexels-photo-<id>.jpeg?auto=compress&w=1400
