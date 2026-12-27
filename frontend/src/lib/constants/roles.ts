@@ -11,6 +11,7 @@ export const PERMISSIONS = {
   JOBS_MANAGE: "jobs.manage",
   NOTIFICATION_READ: "notification.read",
   NOTIFICATION_MANAGE: "notification.manage",
+  ANALYTICS_READ: "analytics.read",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

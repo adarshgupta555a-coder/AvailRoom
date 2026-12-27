@@ -3,6 +3,7 @@ export const APP_ROUTES = {
   LOGIN: "/login",
   ADMIN_ROOT: "/admin",
   ADMIN_DASHBOARD: "/admin/dashboard",
+  ADMIN_ANALYTICS: "/admin/analytics",
   ADMIN_OWNERS: "/admin/owners",
   ADMIN_PLANS: "/admin/plans",
   ADMIN_SUBSCRIPTIONS: "/admin/subscriptions",

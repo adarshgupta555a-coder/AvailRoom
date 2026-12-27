@@ -1,5 +1,6 @@
 import type { RequestHandler, Router } from "express";
 import type { AdminController } from "../controllers/adminController.js";
+import type { AnalyticsController } from "../controllers/analyticsController.js";
 import type { AppVersionController } from "../controllers/appVersionController.js";
 import type { AuditController } from "../controllers/auditController.js";
 import type { AuthController } from "../controllers/authController.js";
@@ -23,6 +24,10 @@ import type { TenantPortalController } from "../controllers/tenantPortalControll
 import type { UploadController } from "../controllers/uploadController.js";
 import type { UtilityController } from "../controllers/utilityController.js";
 import { createAdminRouter } from "./adminRoutes.js";
+import {
+  createAdminAnalyticsRouter,
+  createPublicAnalyticsRouter,
+} from "./analyticsRoutes.js";
 import { createAppVersionRouter } from "./appVersionRoutes.js";
 import { createAuditRouter } from "./auditRoutes.js";
 import { createAuthRouter } from "./authRoutes.js";
@@ -77,6 +82,7 @@ export interface AppRoutesDeps {
   uploadController?: UploadController | undefined;
   roomCategoryController?: RoomCategoryController | undefined;
   appVersionController?: AppVersionController | undefined;
+  analyticsController?: AnalyticsController | undefined;
   authenticate: RequestHandler;
   requirePermission: (code: string) => RequestHandler;
   requireAnyPermission: (codes: readonly string[]) => RequestHandler;
@@ -301,6 +307,24 @@ export const createAppRoutes = (deps: AppRoutesDeps): RouteMount[] => [
           path: "/api/v1/app",
           router: createAppVersionRouter({
             appVersionController: deps.appVersionController,
+          }),
+        },
+      ]
+    : []),
+  ...(deps.analyticsController
+    ? [
+        {
+          path: "/api/v1/analytics",
+          router: createPublicAnalyticsRouter({
+            analyticsController: deps.analyticsController,
+          }),
+        },
+        {
+          path: "/api/v1/admin/analytics",
+          router: createAdminAnalyticsRouter({
+            analyticsController: deps.analyticsController,
+            authenticate: deps.authenticate,
+            requirePermission: deps.requirePermission,
           }),
         },
       ]

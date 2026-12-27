@@ -1,5 +1,8 @@
 export const API_ENDPOINTS = {
   HEALTH: "/api/health",
+  ANALYTICS: {
+    TRACK: "/api/v1/analytics/track",
+  },
   AUTH: {
     LOGIN: "/api/v1/auth/login",
     LOGOUT: "/api/v1/auth/logout",
@@ -24,6 +27,8 @@ export const API_ENDPOINTS = {
     USER_ROLES: (userId: string) => `/api/v1/admin/users/${userId}/roles`,
     REVOKE_USER_ROLE: (userId: string, roleId: string) =>
       `/api/v1/admin/users/${userId}/roles/${roleId}`,
+    ANALYTICS_OVERVIEW: "/api/v1/admin/analytics/overview",
+    ANALYTICS_REALTIME: "/api/v1/admin/analytics/realtime",
   },
   SUBSCRIPTIONS: {
     PLANS: "/api/v1/subscriptions/plans",

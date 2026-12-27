@@ -910,3 +910,60 @@ model AppVersionConfig {
 
   @@map("app_version_config")
 }
+
+model VisitorSession {
+  id            String            @id @default(uuid()) @db.Uuid
+  visitorId     String            @db.Uuid
+  sessionId     String            @unique @db.Uuid
+  source        String            @default("Direct")
+  utmMedium     String?
+  utmCampaign   String?
+  referrerHost  String?
+  country       String            @default("Unknown")
+  city          String            @default("Unknown")
+  deviceType    String            @default("desktop")
+  browser       String            @default("Other")
+  startedAt     DateTime          @default(now()) @db.Timestamptz(3)
+  lastSeenAt    DateTime          @default(now()) @db.Timestamptz(3)
+  durationSec   Int               @default(0)
+  pageViewCount Int               @default(0)
+  pageViews     VisitorPageView[]
+  events        VisitorEvent[]
+
+  @@index([startedAt])
+  @@index([lastSeenAt])
+  @@index([visitorId, startedAt])
+  @@index([source, startedAt])
+  @@index([country, city])
+  @@map("visitor_session")
+}
+
+model VisitorPageView {
+  id              String         @id @default(uuid()) @db.Uuid
+  sessionRecordId String         @db.Uuid
+  visitorId       String         @db.Uuid
+  path            String
+  title           String?
+  viewedAt        DateTime       @default(now()) @db.Timestamptz(3)
+  session         VisitorSession @relation(fields: [sessionRecordId], references: [id], onDelete: Cascade)
+
+  @@index([viewedAt])
+  @@index([path, viewedAt])
+  @@index([sessionRecordId])
+  @@map("visitor_page_view")
+}
+
+model VisitorEvent {
+  id              String         @id @default(uuid()) @db.Uuid
+  sessionRecordId String         @db.Uuid
+  visitorId       String         @db.Uuid
+  eventName       String
+  path            String?
+  metadata        Json?
+  occurredAt      DateTime       @default(now()) @db.Timestamptz(3)
+  session         VisitorSession @relation(fields: [sessionRecordId], references: [id], onDelete: Cascade)
+
+  @@index([eventName, occurredAt])
+  @@index([occurredAt])
+  @@map("visitor_event")
+}

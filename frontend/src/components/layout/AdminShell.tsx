@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import AnalyticsOutlinedIcon from "@mui/icons-material/AnalyticsOutlined";
 import BusinessOutlinedIcon from "@mui/icons-material/BusinessOutlined";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CreditCardOutlinedIcon from "@mui/icons-material/CreditCardOutlined";
@@ -64,6 +65,12 @@ const NAV_GROUPS: readonly NavGroup[] = [
         label: "Dashboard",
         href: APP_ROUTES.ADMIN_DASHBOARD,
         icon: <DashboardOutlinedIcon fontSize="small" />,
+      },
+      {
+        label: "Analytics",
+        href: APP_ROUTES.ADMIN_ANALYTICS,
+        icon: <AnalyticsOutlinedIcon fontSize="small" />,
+        requiredPermission: PERMISSIONS.ANALYTICS_READ,
       },
     ],
   },

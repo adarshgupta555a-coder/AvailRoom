@@ -147,6 +147,11 @@ const PERMISSIONS: readonly SeedPermission[] = [
     name: "Manage Background Jobs & Schedules",
     module: "job",
   },
+  {
+    code: "analytics.read",
+    name: "Read Website Visitor Analytics",
+    module: "analytics",
+  },
 ];
 
 const ROLE_PERMISSION_MAP: Record<Roles, readonly string[]> = {

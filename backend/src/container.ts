@@ -5,6 +5,7 @@ import { createPrismaClient } from "./config/database.js";
 import { createEnvConfig, type EnvConfig } from "./config/env.js";
 import { createHttpLogger, createLogger } from "./config/logger.js";
 import { createAdminController } from "./controllers/adminController.js";
+import { createAnalyticsController } from "./controllers/analyticsController.js";
 import { createAppVersionController } from "./controllers/appVersionController.js";
 import { createAuditController } from "./controllers/auditController.js";
 import { createAuthController } from "./controllers/authController.js";
@@ -29,6 +30,7 @@ import { createUploadController } from "./controllers/uploadController.js";
 import { createUtilityController } from "./controllers/utilityController.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import type { IAdminService } from "./interfaces/admin.js";
+import type { IAnalyticsService } from "./interfaces/analytics.js";
 import type { IAppVersionService } from "./interfaces/appVersion.js";
 import type { IAuditQueryService, IAuditService } from "./interfaces/audit.js";
 import type { IAuthService } from "./interfaces/auth.js";
@@ -76,6 +78,7 @@ import {
   REFRESH_PATH,
 } from "./middlewares/rateLimiter.js";
 import { createAdminRepository } from "./repositories/adminRepository.js";
+import { createAnalyticsRepository } from "./repositories/analyticsRepository.js";
 import { createAppVersionRepository } from "./repositories/appVersionRepository.js";
 import {
   createAuditQueryRepository,
@@ -104,6 +107,7 @@ import { createUserRepository } from "./repositories/userRepository.js";
 import { createUtilityRepository } from "./repositories/utilityRepository.js";
 import { createAppRoutes } from "./routes/index.js";
 import { createAdminService } from "./services/adminService.js";
+import { createAnalyticsService } from "./services/analyticsService.js";
 import { createAppVersionService } from "./services/appVersionService.js";
 import {
   createAuditQueryService,
@@ -156,6 +160,7 @@ export interface AppContainer {
   authService: IAuthService;
   subscriptionService: ISubscriptionService;
   adminService: IAdminService;
+  analyticsService: IAnalyticsService;
   appVersionService: IAppVersionService;
   propertyService: IPropertyService;
   roomService: IRoomService;
@@ -220,6 +225,7 @@ export const createContainer = (
   const refreshSessionRepo = createRefreshSessionRepository(prisma);
   const subscriptionRepo = createSubscriptionRepository(prisma);
   const adminRepo = createAdminRepository(prisma);
+  const analyticsRepo = createAnalyticsRepository(prisma);
   const appVersionRepo = createAppVersionRepository(prisma);
   const propertyRepo = createPropertyRepository(prisma);
   const roomCategoryRepo = createRoomCategoryRepository(prisma);
@@ -408,6 +414,9 @@ export const createContainer = (
     },
     auditService,
   });
+  const analyticsService = createAnalyticsService({
+    analyticsRepo,
+  });
   const bullMqManager = createBullMqManager({
     redisUrl: env.redisUrl,
     enabled: env.enableBackgroundWorkers,
@@ -514,6 +523,7 @@ export const createContainer = (
     publicBaseUrl: env.publicBaseUrl,
   });
   const appVersionController = createAppVersionController(appVersionService);
+  const analyticsController = createAnalyticsController(analyticsService);
   const routes = createAppRoutes({
     authController,
     subscriptionController,
@@ -538,6 +548,7 @@ export const createContainer = (
     uploadController,
     roomCategoryController,
     appVersionController,
+    analyticsController,
     authenticate,
     requirePermission,
     requireAnyPermission,
@@ -570,6 +581,7 @@ export const createContainer = (
     authService,
     subscriptionService,
     adminService,
+    analyticsService,
     appVersionService,
     propertyService,
     roomService,

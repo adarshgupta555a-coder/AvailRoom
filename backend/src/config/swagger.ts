@@ -7,6 +7,10 @@ import {
   verifySubscriptionPaymentSchema,
 } from "../validators/adminValidator.js";
 import {
+  analyticsOverviewQuerySchema,
+  trackAnalyticsSchema,
+} from "../validators/analyticsValidator.js";
+import {
   appVersionQuerySchema,
   upsertAppVersionSchema,
 } from "../validators/appVersionValidator.js";
@@ -410,6 +414,7 @@ export const createSwaggerSpec = (
       triggerSubscriptionAutomationSchema
     ),
     UpsertAppVersionRequest: zodToOpenApiSchema(upsertAppVersionSchema),
+    TrackAnalyticsRequest: zodToOpenApiSchema(trackAnalyticsSchema),
   };
 
   const responseSchemas: Record<string, JsonSchemaObject> = {
@@ -2196,6 +2201,20 @@ export const createSwaggerSpec = (
       put: op("Admin", "Upsert mobile app OTA version configuration", {
         requestBodyRef: "UpsertAppVersionRequest",
       }),
+    },
+    "/api/v1/analytics/track": {
+      post: op("Analytics", "Record consented public website visitor event", {
+        public: true,
+        requestBodyRef: "TrackAnalyticsRequest",
+      }),
+    },
+    "/api/v1/admin/analytics/overview": {
+      get: op("Analytics", "Get aggregated website visitor analytics (Super Admin)", {
+        parameters: zodToQueryParams(analyticsOverviewQuerySchema),
+      }),
+    },
+    "/api/v1/admin/analytics/realtime": {
+      get: op("Analytics", "Get live active website visitors (Super Admin)"),
     },
   };
 

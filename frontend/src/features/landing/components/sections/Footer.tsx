@@ -1,5 +1,6 @@
 "use client";
 
+import { useOptionalCookieConsent } from "@/providers/CookieConsentProvider";
 import { Container } from "../Container";
 import {
   APK_DOWNLOAD_HREF,
@@ -12,6 +13,7 @@ import styles from "./Footer.module.css";
 export function Footer() {
   const lenis = useLenis();
   const year = new Date().getFullYear();
+  const cookieConsent = useOptionalCookieConsent();
 
   const backToTop = () => {
     if (lenis) lenis.scrollTo(0, { duration: 1.4 });
@@ -60,6 +62,24 @@ export function Footer() {
                   Download Android APK
                 </a>
               </li>
+              {cookieConsent ? (
+                <li>
+                  <button
+                    type="button"
+                    onClick={cookieConsent.openPreferences}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      font: "inherit",
+                      color: "inherit",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Cookie preferences
+                  </button>
+                </li>
+              ) : null}
             </ul>
           </nav>
 

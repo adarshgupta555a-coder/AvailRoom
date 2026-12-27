@@ -62,7 +62,7 @@ describe("Prisma seed script", () => {
     await seedDatabase(mock.prisma);
 
     expect(mock.planUpsert).toHaveBeenCalledTimes(3);
-    expect(mock.permissionUpsert).toHaveBeenCalledTimes(45);
+    expect(mock.permissionUpsert).toHaveBeenCalledTimes(46);
     expect(mock.accessRoleUpsert).toHaveBeenCalledTimes(3);
     expect(mock.rolePermissionCreateMany).toHaveBeenCalledTimes(3);
     expect(mock.userUpsert).not.toHaveBeenCalled();
