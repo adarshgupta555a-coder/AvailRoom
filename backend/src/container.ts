@@ -5,6 +5,7 @@ import { createPrismaClient } from "./config/database.js";
 import { createEnvConfig, type EnvConfig } from "./config/env.js";
 import { createHttpLogger, createLogger } from "./config/logger.js";
 import { createAdminController } from "./controllers/adminController.js";
+import { createAppVersionController } from "./controllers/appVersionController.js";
 import { createAuditController } from "./controllers/auditController.js";
 import { createAuthController } from "./controllers/authController.js";
 import { createDashboardController } from "./controllers/dashboardController.js";
@@ -28,6 +29,7 @@ import { createUploadController } from "./controllers/uploadController.js";
 import { createUtilityController } from "./controllers/utilityController.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import type { IAdminService } from "./interfaces/admin.js";
+import type { IAppVersionService } from "./interfaces/appVersion.js";
 import type { IAuditQueryService, IAuditService } from "./interfaces/audit.js";
 import type { IAuthService } from "./interfaces/auth.js";
 import type { IDashboardService } from "./interfaces/dashboard.js";
@@ -74,6 +76,7 @@ import {
   REFRESH_PATH,
 } from "./middlewares/rateLimiter.js";
 import { createAdminRepository } from "./repositories/adminRepository.js";
+import { createAppVersionRepository } from "./repositories/appVersionRepository.js";
 import {
   createAuditQueryRepository,
   createAuditRepository,
@@ -101,6 +104,7 @@ import { createUserRepository } from "./repositories/userRepository.js";
 import { createUtilityRepository } from "./repositories/utilityRepository.js";
 import { createAppRoutes } from "./routes/index.js";
 import { createAdminService } from "./services/adminService.js";
+import { createAppVersionService } from "./services/appVersionService.js";
 import {
   createAuditQueryService,
   createAuditService,
@@ -152,6 +156,7 @@ export interface AppContainer {
   authService: IAuthService;
   subscriptionService: ISubscriptionService;
   adminService: IAdminService;
+  appVersionService: IAppVersionService;
   propertyService: IPropertyService;
   roomService: IRoomService;
   tenantService: ITenantService;
@@ -215,6 +220,7 @@ export const createContainer = (
   const refreshSessionRepo = createRefreshSessionRepository(prisma);
   const subscriptionRepo = createSubscriptionRepository(prisma);
   const adminRepo = createAdminRepository(prisma);
+  const appVersionRepo = createAppVersionRepository(prisma);
   const propertyRepo = createPropertyRepository(prisma);
   const roomCategoryRepo = createRoomCategoryRepository(prisma);
   const roomRepo = createRoomRepository(prisma);
@@ -390,6 +396,18 @@ export const createContainer = (
     auditService,
     logger,
   });
+  const appVersionService = createAppVersionService({
+    appVersionRepo,
+    fallbackEnv: {
+      appAndroidVersionCode: env.appAndroidVersionCode,
+      appAndroidVersionName: env.appAndroidVersionName,
+      appAndroidApkUrl: env.appAndroidApkUrl,
+      appAndroidMinSupportedVersionCode: env.appAndroidMinSupportedVersionCode,
+      appAndroidForceUpdate: env.appAndroidForceUpdate,
+      appAndroidReleaseNotes: env.appAndroidReleaseNotes,
+    },
+    auditService,
+  });
   const bullMqManager = createBullMqManager({
     redisUrl: env.redisUrl,
     enabled: env.enableBackgroundWorkers,
@@ -495,6 +513,7 @@ export const createContainer = (
     cloudinaryApiSecret: env.cloudinaryApiSecret,
     publicBaseUrl: env.publicBaseUrl,
   });
+  const appVersionController = createAppVersionController(appVersionService);
   const routes = createAppRoutes({
     authController,
     subscriptionController,
@@ -518,6 +537,7 @@ export const createContainer = (
     jobController,
     uploadController,
     roomCategoryController,
+    appVersionController,
     authenticate,
     requirePermission,
     requireAnyPermission,
@@ -550,6 +570,7 @@ export const createContainer = (
     authService,
     subscriptionService,
     adminService,
+    appVersionService,
     propertyService,
     roomService,
     tenantService,

@@ -1,5 +1,6 @@
 import type { RequestHandler, Router } from "express";
 import type { AdminController } from "../controllers/adminController.js";
+import type { AppVersionController } from "../controllers/appVersionController.js";
 import type { AuditController } from "../controllers/auditController.js";
 import type { AuthController } from "../controllers/authController.js";
 import type { DashboardController } from "../controllers/dashboardController.js";
@@ -22,6 +23,7 @@ import type { TenantPortalController } from "../controllers/tenantPortalControll
 import type { UploadController } from "../controllers/uploadController.js";
 import type { UtilityController } from "../controllers/utilityController.js";
 import { createAdminRouter } from "./adminRoutes.js";
+import { createAppVersionRouter } from "./appVersionRoutes.js";
 import { createAuditRouter } from "./auditRoutes.js";
 import { createAuthRouter } from "./authRoutes.js";
 import { createDashboardRouter } from "./dashboardRoutes.js";
@@ -74,6 +76,7 @@ export interface AppRoutesDeps {
   jobController: JobController;
   uploadController?: UploadController | undefined;
   roomCategoryController?: RoomCategoryController | undefined;
+  appVersionController?: AppVersionController | undefined;
   authenticate: RequestHandler;
   requirePermission: (code: string) => RequestHandler;
   requireAnyPermission: (codes: readonly string[]) => RequestHandler;
@@ -125,6 +128,7 @@ export const createAppRoutes = (deps: AppRoutesDeps): RouteMount[] => [
     path: "/api/v1/admin",
     router: createAdminRouter({
       adminController: deps.adminController,
+      appVersionController: deps.appVersionController,
       authenticate: deps.authenticate,
       requirePermission: deps.requirePermission,
     }),
@@ -287,6 +291,16 @@ export const createAppRoutes = (deps: AppRoutesDeps): RouteMount[] => [
             roomCategoryController: deps.roomCategoryController,
             authenticate: deps.authenticate,
             requirePermission: deps.requirePermission,
+          }),
+        },
+      ]
+    : []),
+  ...(deps.appVersionController
+    ? [
+        {
+          path: "/api/v1/app",
+          router: createAppVersionRouter({
+            appVersionController: deps.appVersionController,
           }),
         },
       ]

@@ -4,6 +4,40 @@ import { ZodError } from "zod";
 import type { AppLogger } from "../config/logger.js";
 import { AppError, notFound } from "../errors/appError.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { translateError, type SupportedLang } from "../i18n/index.js";
+
+const APP_ERROR_MESSAGE_KEYS: Record<string, string> = {
+  "Authentication required": "authRequired",
+  Forbidden: "forbidden",
+  "Bad request": "badRequest",
+  "Resource not found": "notFound",
+  "Resource conflict": "conflict",
+  "Internal server error": "internalServerError",
+  "Invalid credentials": "invalidCredentials",
+  "Invalid mobile number/email or password": "invalidCredentials",
+  "Tenant portal access is disabled": "tenantPortalDisabled",
+  "Your account has been suspended. Please contact support.":
+    "accountSuspended",
+  "Too many requests, please try again later": "tooManyRequests",
+};
+
+const localizeAppErrorMessage = (
+  err: AppError,
+  lang: SupportedLang | undefined
+): string => {
+  if (!lang || lang === "en") return err.message;
+  const mappedKey = APP_ERROR_MESSAGE_KEYS[err.message];
+  if (mappedKey) {
+    return translateError(lang, mappedKey, err.message);
+  }
+  if (err.code === "ACCESS_REVOKED") {
+    return translateError(lang, "tenantPortalDisabled", err.message);
+  }
+  if (err.code === "ACCOUNT_SUSPENDED") {
+    return translateError(lang, "accountSuspended", err.message);
+  }
+  return err.message;
+};
 
 /**
  * Catch-all 404 middleware forwarding unmatched routes to the error handler.
@@ -28,7 +62,7 @@ export const createErrorHandler = (
     if (err instanceof AppError) {
       res.status(err.statusCode).json({
         success: false,
-        message: err.message,
+        message: localizeAppErrorMessage(err, req.lang),
         code: err.code,
         ...(err.details !== undefined ? { details: err.details } : {}),
       });
@@ -38,7 +72,7 @@ export const createErrorHandler = (
     if (err instanceof ZodError) {
       res.status(400).json({
         success: false,
-        message: "Validation failed",
+        message: translateError(req.lang, "validationFailed", "Validation failed"),
         code: "VALIDATION_ERROR",
         details: err.issues.map((issue) => ({
           path: issue.path.join("."),
@@ -51,7 +85,7 @@ export const createErrorHandler = (
     if (err instanceof jwt.TokenExpiredError) {
       res.status(401).json({
         success: false,
-        message: "Token expired",
+        message: translateError(req.lang, "tokenExpired", "Token expired"),
         code: "TOKEN_EXPIRED",
       });
       return;
@@ -60,7 +94,7 @@ export const createErrorHandler = (
     if (err instanceof jwt.JsonWebTokenError) {
       res.status(401).json({
         success: false,
-        message: "Invalid token",
+        message: translateError(req.lang, "invalidToken", "Invalid token"),
         code: "INVALID_TOKEN",
       });
       return;
@@ -76,10 +110,22 @@ export const createErrorHandler = (
           success: false,
           message:
             err.code === "P2034"
-              ? "Concurrent request conflict, please retry"
+              ? translateError(
+                  req.lang,
+                  "concurrentConflict",
+                  "Concurrent request conflict, please retry"
+                )
               : err.code === "P2004"
-                ? "Database constraint conflict"
-                : "Record already exists",
+                ? translateError(
+                    req.lang,
+                    "constraintConflict",
+                    "Database constraint conflict"
+                  )
+                : translateError(
+                    req.lang,
+                    "recordAlreadyExists",
+                    "Record already exists"
+                  ),
           code: "CONFLICT",
         });
         return;
@@ -87,7 +133,7 @@ export const createErrorHandler = (
       if (err.code === "P2025") {
         res.status(404).json({
           success: false,
-          message: "Record not found",
+          message: translateError(req.lang, "recordNotFound", "Record not found"),
           code: "NOT_FOUND",
         });
         return;
@@ -107,7 +153,11 @@ export const createErrorHandler = (
         res.status(500).json({
           success: false,
           message: isProduction
-            ? "Database schema error"
+            ? translateError(
+                req.lang,
+                "databaseSchemaError",
+                "Database schema error"
+              )
             : `Database schema out of sync (${err.code}); run prisma migrate deploy`,
           code: "DATABASE_SCHEMA_ERROR",
         });
@@ -122,7 +172,11 @@ export const createErrorHandler = (
     ) {
       res.status(400).json({
         success: false,
-        message: "Invalid JSON payload",
+        message: translateError(
+          req.lang,
+          "invalidJsonBody",
+          "Invalid JSON payload"
+        ),
         code: "INVALID_JSON",
       });
       return;
@@ -156,10 +210,18 @@ export const createErrorHandler = (
     res.status(500).json({
       success: false,
       message: isProduction
-        ? "Internal server error"
+        ? translateError(
+            req.lang,
+            "internalServerError",
+            "Internal server error"
+          )
         : err instanceof Error
           ? err.message
-          : "Internal server error",
+          : translateError(
+              req.lang,
+              "internalServerError",
+              "Internal server error"
+            ),
       code: "INTERNAL_SERVER_ERROR",
     });
   };

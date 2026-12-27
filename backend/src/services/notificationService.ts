@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
 import { notFound } from "../errors/appError.js";
 import type { NotificationChannel } from "../generated/prisma/enums.js";
+import { renderNotificationTemplate } from "../i18n/index.js";
 import type {
   DispatchNotificationInput,
   EmailSender,
@@ -50,6 +51,18 @@ export const createNotificationService = (
     const tenantPortalBlocked =
       recipient.role === "TENANT" && recipient.portalEnabled === false;
 
+    const rendered =
+      input.templateParams !== undefined ||
+      (input.lang !== undefined && input.lang !== "en")
+        ? renderNotificationTemplate(
+            input.lang ?? "en",
+            input.eventType,
+            input.templateParams
+          )
+        : null;
+    const title = rendered?.title ?? input.title;
+    const body = rendered?.body ?? input.body;
+
     const sanitizedPayload = redactSensitiveData(input.payload ?? null);
     const channels = input.channels ?? DEFAULT_CHANNELS;
     const results: NotificationRecord[] = [];
@@ -63,8 +76,8 @@ export const createNotificationService = (
           ownerId: input.ownerId ?? null,
           eventType: input.eventType,
           channel,
-          title: input.title,
-          body: input.body,
+          title,
+          body,
           payload: sanitizedPayload,
           idempotencyKey,
           status: "SKIPPED",
@@ -84,8 +97,8 @@ export const createNotificationService = (
           ownerId: input.ownerId ?? null,
           eventType: input.eventType,
           channel,
-          title: input.title,
-          body: input.body,
+          title,
+          body,
           payload: sanitizedPayload,
           idempotencyKey,
           status: "SKIPPED",
@@ -100,8 +113,8 @@ export const createNotificationService = (
           ownerId: input.ownerId ?? null,
           eventType: input.eventType,
           channel,
-          title: input.title,
-          body: input.body,
+          title,
+          body,
           payload: sanitizedPayload,
           idempotencyKey,
           status: "DELIVERED",
@@ -116,8 +129,8 @@ export const createNotificationService = (
           ownerId: input.ownerId ?? null,
           eventType: input.eventType,
           channel,
-          title: input.title,
-          body: input.body,
+          title,
+          body,
           payload: sanitizedPayload,
           idempotencyKey,
           status: "PENDING",
@@ -148,8 +161,8 @@ export const createNotificationService = (
         try {
           await deps.emailSender.sendEmail({
             to: recipient.email,
-            subject: input.title,
-            text: input.body,
+            subject: title,
+            text: body,
           });
           results.push(
             await deps.notificationRepo.markDeliveryResult(record.id, {
@@ -189,8 +202,8 @@ export const createNotificationService = (
         try {
           const pushResult = await deps.pushSender.sendPush({
             tokens: recipient.activeTokens,
-            title: input.title,
-            body: input.body,
+            title,
+            body,
             data: {
               eventType: input.eventType,
               notificationId: record.id,

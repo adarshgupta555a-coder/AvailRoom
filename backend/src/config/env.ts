@@ -35,6 +35,16 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
   PUBLIC_BASE_URL: z.string().min(1).optional(),
+  APP_ANDROID_VERSION_CODE: z.coerce.number().int().positive().default(1),
+  APP_ANDROID_VERSION_NAME: z.string().min(1).default("1.0.0"),
+  APP_ANDROID_APK_URL: z.string().min(1).optional(),
+  APP_ANDROID_MIN_SUPPORTED_VERSION_CODE: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(1),
+  APP_ANDROID_FORCE_UPDATE: z.coerce.boolean().default(false),
+  APP_ANDROID_RELEASE_NOTES: z.string().default(""),
 });
 
 export interface EnvConfig {
@@ -64,6 +74,12 @@ export interface EnvConfig {
   cloudinaryApiKey?: string | undefined;
   cloudinaryApiSecret?: string | undefined;
   publicBaseUrl?: string | undefined;
+  appAndroidVersionCode: number;
+  appAndroidVersionName: string;
+  appAndroidApkUrl?: string | undefined;
+  appAndroidMinSupportedVersionCode: number;
+  appAndroidForceUpdate: boolean;
+  appAndroidReleaseNotes: string;
 }
 
 /**
@@ -114,5 +130,12 @@ export const createEnvConfig = (
     cloudinaryApiKey: parsed.CLOUDINARY_API_KEY,
     cloudinaryApiSecret: parsed.CLOUDINARY_API_SECRET,
     publicBaseUrl: parsed.PUBLIC_BASE_URL,
+    appAndroidVersionCode: parsed.APP_ANDROID_VERSION_CODE,
+    appAndroidVersionName: parsed.APP_ANDROID_VERSION_NAME,
+    appAndroidApkUrl: parsed.APP_ANDROID_APK_URL,
+    appAndroidMinSupportedVersionCode:
+      parsed.APP_ANDROID_MIN_SUPPORTED_VERSION_CODE,
+    appAndroidForceUpdate: parsed.APP_ANDROID_FORCE_UPDATE,
+    appAndroidReleaseNotes: parsed.APP_ANDROID_RELEASE_NOTES,
   });
 };

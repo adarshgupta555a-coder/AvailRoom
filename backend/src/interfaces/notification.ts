@@ -3,6 +3,7 @@ import type {
   NotificationDeliveryStatus,
   NotificationEventType,
 } from "../generated/prisma/enums.js";
+import type { SupportedLang } from "../i18n/index.js";
 import type { PaginationMeta } from "../utils/pagination.js";
 
 export interface NotificationPreferenceRecord {
@@ -47,6 +48,8 @@ export interface DispatchNotificationInput {
   eventType: NotificationEventType;
   title: string;
   body: string;
+  lang?: SupportedLang | undefined;
+  templateParams?: Record<string, string | number> | undefined;
   payload?: Record<string, unknown> | undefined;
   idempotencyBaseKey: string;
   channels?: readonly NotificationChannel[] | undefined;

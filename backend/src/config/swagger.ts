@@ -6,6 +6,10 @@ import {
   updateOwnerStatusSchema,
   verifySubscriptionPaymentSchema,
 } from "../validators/adminValidator.js";
+import {
+  appVersionQuerySchema,
+  upsertAppVersionSchema,
+} from "../validators/appVersionValidator.js";
 import { auditLogQuerySchema } from "../validators/auditValidator.js";
 import {
   changePasswordSchema,
@@ -405,6 +409,7 @@ export const createSwaggerSpec = (
     TriggerSubscriptionAutomationRequest: zodToOpenApiSchema(
       triggerSubscriptionAutomationSchema
     ),
+    UpsertAppVersionRequest: zodToOpenApiSchema(upsertAppVersionSchema),
   };
 
   const responseSchemas: Record<string, JsonSchemaObject> = {
@@ -2181,6 +2186,17 @@ export const createSwaggerSpec = (
         }
       ),
     },
+    "/api/v1/app/version": {
+      get: op("App Version", "Get latest mobile app OTA version metadata", {
+        public: true,
+        parameters: zodToQueryParams(appVersionQuerySchema),
+      }),
+    },
+    "/api/v1/admin/app-version": {
+      put: op("Admin", "Upsert mobile app OTA version configuration", {
+        requestBodyRef: "UpsertAppVersionRequest",
+      }),
+    },
   };
 
   return swaggerJsdoc({
@@ -2190,7 +2206,7 @@ export const createSwaggerSpec = (
         title: "Avail Rent API",
         version: "1.0.0",
         description:
-          "Room Rental Management SaaS backend API covering Auth, Subscriptions, Properties/Rooms, Tenancies, Billing, Deposits, Tenant Portal, RBAC, Expenses, Reports/Exports, Notifications, and Background Jobs.",
+          "Room Rental Management SaaS backend API covering Auth, Subscriptions, Properties/Rooms, Tenancies, Billing, Deposits, Tenant Portal, RBAC, Expenses, Reports/Exports, Notifications, App OTA Version, and Background Jobs. Supports `Accept-Language: en | hi | gu` for localized error messages and notification templates.",
       },
       servers,
       components: {

@@ -1,9 +1,11 @@
 import { Router, type RequestHandler } from "express";
 import type { AdminController } from "../controllers/adminController.js";
+import type { AppVersionController } from "../controllers/appVersionController.js";
 import { requireRole } from "../middlewares/authMiddleware.js";
 
 export interface AdminRouterDeps {
   adminController: AdminController;
+  appVersionController?: AppVersionController | undefined;
   authenticate: RequestHandler;
   requirePermission: (code: string) => RequestHandler;
 }
@@ -39,6 +41,10 @@ export const createAdminRouter = (deps: AdminRouterDeps): Router => {
     deps.requirePermission("subscription.verify"),
     deps.adminController.verifySubscriptionPayment
   );
+
+  if (deps.appVersionController) {
+    router.put("/app-version", deps.appVersionController.upsertVersion);
+  }
 
   return router;
 };
