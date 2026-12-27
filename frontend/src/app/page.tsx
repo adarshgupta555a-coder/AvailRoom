@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { getServerSession } from "@/lib/auth/serverSession";
 import { LandingPage } from "@/features/landing/components/LandingPage";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +25,5 @@ export const viewport: Viewport = {
 };
 
 export default async function HomePage() {
-  const session = await getServerSession();
-  return <LandingPage isAuthenticated={session.status === "authenticated"} />;
+  return <LandingPage />;
 }

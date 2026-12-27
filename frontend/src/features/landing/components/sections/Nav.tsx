@@ -11,8 +11,6 @@ import styles from "./Nav.module.css";
 type NavProps = {
   theme: "light" | "dark" | null;
   onToggleTheme: () => void;
-  consoleHref: string;
-  consoleLabel: string;
 };
 
 function SunIcon() {
@@ -20,6 +18,14 @@ function SunIcon() {
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
       <circle cx="12" cy="12" r="4.2" />
       <path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" />
+    </svg>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden>
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm5.8 14.01c-.24.68-1.4 1.3-1.95 1.38-.51.08-1.15.11-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.47.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.44.52-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.13 1.01 2.09 1.32 2.39 1.47.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.35.07.12.07.72-.17 1.4Z" />
     </svg>
   );
 }
@@ -87,7 +93,7 @@ function MoonIcon({ phase }: { phase: number | null }) {
   );
 }
 
-export function Nav({ theme, onToggleTheme, consoleHref, consoleLabel }: NavProps) {
+export function Nav({ theme, onToggleTheme }: NavProps) {
   const lenis = useLenis();
   const phase = useSyncExternalStore(subscribeHourly, getPhase, getPhaseServer);
   const [scrolled, setScrolled] = useState(false);
@@ -214,8 +220,15 @@ export function Nav({ theme, onToggleTheme, consoleHref, consoleLabel }: NavProp
                 <MoonIcon phase={phase} />
               </span>
             </button>
-            <a href={consoleHref} className={`${shared.btn} ${shared.btnSecondary} ${styles.cta} ${styles.desktopOnly} ${styles.wideOnly}`}>
-              {consoleLabel}
+            <a
+              href="https://wa.me/919173074442"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${shared.btn} ${shared.btnSecondary} ${styles.cta} ${styles.desktopOnly}`}
+              aria-label="Chat on WhatsApp (+91 9173074442)"
+            >
+              <WhatsAppIcon />
+              WhatsApp
             </a>
             <a href="#download" className={`${shared.btn} ${shared.btnPrimary} ${styles.cta} ${styles.desktopOnly}`}>
               Get the app
@@ -259,11 +272,18 @@ export function Nav({ theme, onToggleTheme, consoleHref, consoleLabel }: NavProp
             ))}
           </nav>
           <div className={styles.sheetActions} style={{ ["--i" as string]: NAV_LINKS.length }}>
+            <a
+              href="https://wa.me/919173074442"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={close}
+              className={`${shared.btn} ${shared.btnSecondary}`}
+            >
+              <WhatsAppIcon />
+              WhatsApp
+            </a>
             <a href="#download" onClick={(e) => goTo(e, "#download")} className={`${shared.btn} ${shared.btnPrimary}`}>
               Get the app
-            </a>
-            <a href={consoleHref} onClick={close} className={`${shared.btn} ${shared.btnSecondary}`}>
-              {consoleLabel}
             </a>
           </div>
         </Container>

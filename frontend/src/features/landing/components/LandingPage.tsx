@@ -1,7 +1,6 @@
 "use client";
 
 import { Inter, Poppins } from "next/font/google";
-import { APP_ROUTES } from "@/lib/constants/routes";
 import { LenisContext, useSmoothScroll } from "../hooks/useSmoothScroll";
 import { useReveal } from "../hooks/useReveal";
 import { useParallax } from "../hooks/useParallax";
@@ -16,6 +15,7 @@ import { Steps } from "./sections/Steps";
 import { Billing } from "./sections/Billing";
 import { Faq } from "./sections/Faq";
 import { Download } from "./sections/Download";
+import { Contact } from "./sections/Contact";
 import { Footer } from "./sections/Footer";
 import styles from "./landing.module.css";
 
@@ -29,14 +29,11 @@ const poppins = Poppins({
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
-export function LandingPage({ isAuthenticated }: { isAuthenticated: boolean }) {
+export function LandingPage() {
   const lenis = useSmoothScroll();
   const { theme, toggle } = useTheme();
   useReveal();
   useParallax();
-
-  const consoleHref = isAuthenticated ? APP_ROUTES.ADMIN_DASHBOARD : APP_ROUTES.LOGIN;
-  const consoleLabel = isAuthenticated ? "Open dashboard" : "Admin login";
 
   return (
     <LenisContext.Provider value={lenis}>
@@ -44,7 +41,7 @@ export function LandingPage({ isAuthenticated }: { isAuthenticated: boolean }) {
         className={`${styles.page} ${poppins.variable} ${inter.variable}`}
         data-theme={theme ?? undefined}
       >
-        <Nav theme={theme} onToggleTheme={toggle} consoleHref={consoleHref} consoleLabel={consoleLabel} />
+        <Nav theme={theme} onToggleTheme={toggle} />
         <main id="top">
           <Hero />
           <Marquee />
@@ -54,9 +51,10 @@ export function LandingPage({ isAuthenticated }: { isAuthenticated: boolean }) {
           <Steps />
           <Billing />
           <Faq />
-          <Download consoleHref={consoleHref} consoleLabel={consoleLabel} />
+          <Download />
+          <Contact />
         </main>
-        <Footer consoleHref={consoleHref} consoleLabel={consoleLabel} />
+        <Footer />
       </div>
     </LenisContext.Provider>
   );

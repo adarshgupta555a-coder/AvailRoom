@@ -6,6 +6,16 @@ import { describe, expect, it, vi } from "vitest";
 import AdminOwnersPage from "@/app/(admin)/admin/owners/page";
 import AdminPlansPage from "@/app/(admin)/admin/plans/page";
 import { adminService } from "@/features/admin/services/adminService";
+import { AuthProvider } from "@/providers/AuthProvider";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    push: vi.fn(),
+  }),
+  usePathname: () => "/admin/owners",
+}));
 
 vi.mock("@/features/admin/services/adminService", () => ({
   adminService: {
@@ -22,7 +32,21 @@ function renderWithProviders(ui: React.ReactElement) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <SnackbarProvider>{ui}</SnackbarProvider>
+      <AuthProvider
+        initialSession={{
+          user: {
+            id: "admin-1",
+            name: "Platform Admin",
+            email: "admin@availrent.in",
+            mobile_no: "+916351098513",
+            role: "SUPER_ADMIN",
+            createdAt: "2026-12-01T00:00:00.000Z",
+          },
+          permissions: ["subscription.verify", "rbac.manage", "audit.read"],
+        }}
+      >
+        <SnackbarProvider>{ui}</SnackbarProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
@@ -65,6 +89,42 @@ describe("Admin Owners & Plans pages", () => {
       meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
     });
 
+    vi.mocked(adminService.getOwnerDetail).mockResolvedValue({
+      id: "owner-1",
+      name: "Ramesh Patel",
+      email: "ramesh@example.com",
+      mobile_no: "+919876543210",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      propertyCount: 2,
+      roomCount: 14,
+      subscriptions: [
+        {
+          id: "sub-1",
+          ownerId: "owner-1",
+          planId: "00000000-0000-4000-8000-000000000001",
+          state: "ACTIVE",
+          startsAt: "2026-12-01T00:00:00.000Z",
+          endsAt: "2027-01-01T00:00:00.000Z",
+          trialEndsAt: null,
+          graceEndsAt: null,
+          priceSnapshot: "999.00",
+          propertyLimitSnapshot: 5,
+          roomLimitSnapshot: 100,
+          createdAt: "2026-12-01T00:00:00.000Z",
+          plan: {
+            code: "PAID_MONTHLY",
+            name: "Pro Monthly",
+            tier: "PAID",
+            billingInterval: "MONTHLY",
+          },
+        },
+      ],
+      payments: [],
+      properties: [],
+      rooms: [],
+      tenants: [],
+    });
+
     vi.mocked(adminService.listPlans).mockResolvedValue([
       {
         id: "00000000-0000-4000-8000-000000000001",
@@ -99,11 +159,14 @@ describe("Admin Owners & Plans pages", () => {
     renderWithProviders(<AdminOwnersPage />);
 
     expect(await screen.findByText("Ramesh Patel")).toBeInTheDocument();
-    expect(screen.getByText("Pro Monthly")).toBeInTheDocument();
+    expect(screen.getByText("ACTIVE")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Assign Plan" }));
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Assign Subscription" })
+    );
     expect(
-      await screen.findByText(/Assign Subscription — Ramesh Patel/)
+      await screen.findByText("Owner: Ramesh Patel")
     ).toBeInTheDocument();
 
     await waitFor(() => {
@@ -114,6 +177,42 @@ describe("Admin Owners & Plans pages", () => {
   });
 
   it("renders SaaS plans catalog on /admin/plans", async () => {
+    vi.mocked(adminService.getOwnerDetail).mockResolvedValue({
+      id: "owner-1",
+      name: "Ramesh Patel",
+      email: "ramesh@example.com",
+      mobile_no: "+919876543210",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      propertyCount: 2,
+      roomCount: 14,
+      subscriptions: [
+        {
+          id: "sub-1",
+          ownerId: "owner-1",
+          planId: "00000000-0000-4000-8000-000000000001",
+          state: "ACTIVE",
+          startsAt: "2026-12-01T00:00:00.000Z",
+          endsAt: "2027-01-01T00:00:00.000Z",
+          trialEndsAt: null,
+          graceEndsAt: null,
+          priceSnapshot: "999.00",
+          propertyLimitSnapshot: 5,
+          roomLimitSnapshot: 100,
+          createdAt: "2026-12-01T00:00:00.000Z",
+          plan: {
+            code: "PAID_MONTHLY",
+            name: "Pro Monthly",
+            tier: "PAID",
+            billingInterval: "MONTHLY",
+          },
+        },
+      ],
+      payments: [],
+      properties: [],
+      rooms: [],
+      tenants: [],
+    });
+
     vi.mocked(adminService.listPlans).mockResolvedValue([
       {
         id: "00000000-0000-4000-8000-000000000001",
@@ -133,6 +232,6 @@ describe("Admin Owners & Plans pages", () => {
     renderWithProviders(<AdminPlansPage />);
 
     expect(await screen.findByText("Starter Free")).toBeInTheDocument();
-    expect(screen.getByText("Free")).toBeInTheDocument();
+    expect(screen.getAllByText("FREE").length).toBeGreaterThanOrEqual(1);
   });
 });

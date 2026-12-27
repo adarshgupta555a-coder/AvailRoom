@@ -3,6 +3,14 @@
 
 export const SUPPORT_EMAIL = "support@availrent.in";
 
+export const CONTACT_PHONES = [
+  "6351098513",
+  "9173074442",
+  "8849904334",
+] as const;
+
+export const APK_DOWNLOAD_HREF = "./app-release.apk";
+
 /** The app is not on Google Play yet: every store CTA requests early access. */
 export const EARLY_ACCESS_HREF = `mailto:${SUPPORT_EMAIL}?subject=Avail%20Rent%20early%20access`;
 
@@ -12,6 +20,7 @@ export const NAV_LINKS = [
   { href: "#roles", label: "Who it's for" },
   { href: "#how", label: "How it works" },
   { href: "#faq", label: "FAQ" },
+  { href: "#contact", label: "Contact" },
 ];
 
 export const MARQUEE_ITEMS = [
@@ -89,18 +98,6 @@ export const ROLES = [
       "Invoices to download or share as PDF",
       "Payment history and receipts",
       "Security deposit ledger",
-    ],
-  },
-  {
-    key: "admin",
-    label: "Super admin",
-    title: "Platform control, built in",
-    body: "Approve owners, verify subscription payments and shape exactly who can do what with fine-grained roles.",
-    points: [
-      "Owner approvals and subscription plans",
-      "Payment verification queue",
-      "Roles & permissions (RBAC)",
-      "Full audit log of every action",
     ],
   },
 ] as const;

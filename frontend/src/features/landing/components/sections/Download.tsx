@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, type PointerEvent } from "react";
-import Link from "next/link";
 import { Container } from "../Container";
-import { EARLY_ACCESS_HREF as EARLY_ACCESS } from "../../data";
+import { APK_DOWNLOAD_HREF } from "../../data";
 import shared from "../landing.module.css";
 import styles from "./Download.module.css";
 
@@ -19,7 +18,7 @@ function PlayGlyph() {
 }
 
 
-export function Download({ consoleHref, consoleLabel }: { consoleHref: string; consoleLabel: string }) {
+export function Download() {
   const panelRef = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
 
@@ -82,11 +81,16 @@ export function Download({ consoleHref, consoleLabel }: { consoleHref: string; c
                 </p>
 
                 <div className={styles.stores} data-reveal="up" style={{ ["--i" as string]: 4 }}>
-                  <a className={styles.store} href={EARLY_ACCESS} aria-label="Coming soon on Google Play: request early access">
+                  <a
+                    className={styles.store}
+                    href={APK_DOWNLOAD_HREF}
+                    download="app-release.apk"
+                    aria-label="Download Android APK (app-release.apk)"
+                  >
                     <PlayGlyph />
                     <span>
-                      <small>Coming soon on</small>
-                      <b>Google Play</b>
+                      <small>Direct Download</small>
+                      <b>Android APK</b>
                     </span>
                   </a>
                 </div>
@@ -94,15 +98,9 @@ export function Download({ consoleHref, consoleLabel }: { consoleHref: string; c
                 <div className={styles.meta} data-reveal="up" style={{ ["--i" as string]: 5 }}>
                   <p className={styles.note}>
                     <i aria-hidden="true" />
-                    Coming soon to Google Play —{" "}
-                    <a href={EARLY_ACCESS}>request early access</a>
+                    Direct Android APK install ready —{" "}
+                    <a href="#contact">need help?</a>
                   </p>
-                  <Link href={consoleHref} className={styles.console}>
-                    {consoleLabel}
-                    <span className={shared.btnArrow} aria-hidden="true">
-                      →
-                    </span>
-                  </Link>
                 </div>
               </div>
 

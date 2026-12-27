@@ -39,6 +39,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/app-release.apk",
+        destination: "/landing/app-release.apk",
+      },
+      {
         source: "/api/:path*",
         destination: `${backendInternalUrl}/api/:path*`,
       },

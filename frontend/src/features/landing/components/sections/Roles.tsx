@@ -12,16 +12,21 @@ const AUTO_MS = 6000;
 const FRAME_LABEL: Record<string, string> = {
   owner: "Owner dashboard",
   tenant: "Tenant portal",
-  admin: "Admin console",
 };
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 function subscribeReduced(cb: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
   const mq = window.matchMedia(REDUCED_QUERY);
   mq.addEventListener("change", cb);
   return () => mq.removeEventListener("change", cb);
 }
-const getReduced = () => window.matchMedia(REDUCED_QUERY).matches;
+const getReduced = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(REDUCED_QUERY).matches
+    : false;
 const getReducedServer = () => false;
 
 type TabState = { active: number; prev: number; dir: 1 | -1 };
@@ -31,12 +36,6 @@ const TENANT_INVOICES = [
   { month: "Jan 2026", amount: "₹8,846", status: "due" },
   { month: "Dec 2025", amount: "₹8,610", status: "paid" },
   { month: "Nov 2025", amount: "₹8,420", status: "paid" },
-] as const;
-
-const APPROVALS = [
-  { name: "Priya Nair", place: "Lakeview PG · 18 rooms", status: "new" },
-  { name: "Arjun Mehta", place: "Green Nest Flats · 9 units", status: "new" },
-  { name: "Kavya Rao", place: "Scholars Hostel · 32 beds", status: "ok" },
 ] as const;
 
 function RoleMock({ role }: { role: (typeof ROLES)[number]["key"] }) {
@@ -84,26 +83,7 @@ function RoleMock({ role }: { role: (typeof ROLES)[number]["key"] }) {
       </div>
     );
   }
-  return (
-    <div className={styles.mock}>
-      <div className={styles.mockHead}>
-        <div>
-          <small>Super admin</small>
-          <strong>Owner approvals</strong>
-        </div>
-        <span className={styles.mockPill} data-tone="gold">2 pending</span>
-      </div>
-      {APPROVALS.map((a) => (
-        <div key={a.name} className={styles.mockRow}>
-          <span className={styles.mockWho}>
-            <b>{a.name}</b>
-            <small>{a.place}</small>
-          </span>
-          <em data-status={a.status}>{a.status === "new" ? "Review" : "Approved"}</em>
-        </div>
-      ))}
-    </div>
-  );
+  return null;
 }
 
 export function Roles() {
@@ -144,6 +124,7 @@ export function Roles() {
       }
     };
     place();
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(place);
     ro.observe(list);
     tabRefs.current.forEach((b) => b && ro.observe(b));
@@ -153,7 +134,7 @@ export function Roles() {
   // Only auto-advance while the section is on screen.
   useEffect(() => {
     const el = sectionRef.current;
-    if (!el) return;
+    if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
       threshold: 0.25,
     });

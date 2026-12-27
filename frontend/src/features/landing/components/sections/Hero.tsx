@@ -2,7 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { Container } from "../Container";
-import { EARLY_ACCESS_HREF } from "../../data";
+import { APK_DOWNLOAD_HREF } from "../../data";
 import shared from "../landing.module.css";
 import styles from "./Hero.module.css";
 
@@ -214,11 +214,16 @@ export function Hero() {
           </div>
 
           <div className={`${styles.stores} ${styles.enter}`} style={d(5)}>
-            <a href={EARLY_ACCESS_HREF} className={styles.store} aria-label="Coming soon on Google Play: request early access">
+            <a
+              href={APK_DOWNLOAD_HREF}
+              download="app-release.apk"
+              className={styles.store}
+              aria-label="Download Android APK (app-release.apk)"
+            >
               <PlayGlyph />
               <span>
-                <small>Coming soon on</small>
-                <b>Google Play</b>
+                <small>Direct Download</small>
+                <b>Android APK</b>
               </span>
             </a>
           </div>

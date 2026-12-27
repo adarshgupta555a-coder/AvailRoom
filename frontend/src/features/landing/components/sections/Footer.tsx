@@ -1,12 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { Container } from "../Container";
-import { EARLY_ACCESS_HREF, NAV_LINKS, SUPPORT_EMAIL } from "../../data";
+import {
+  APK_DOWNLOAD_HREF,
+  CONTACT_PHONES,
+  NAV_LINKS,
+} from "../../data";
 import { useLenis } from "../../hooks/useSmoothScroll";
 import styles from "./Footer.module.css";
 
-export function Footer({ consoleHref, consoleLabel }: { consoleHref: string; consoleLabel: string }) {
+export function Footer() {
   const lenis = useLenis();
   const year = new Date().getFullYear();
 
@@ -50,23 +53,28 @@ export function Footer({ consoleHref, consoleLabel }: { consoleHref: string; con
             <h3>Support</h3>
             <ul>
               <li>
-                <a href={`mailto:${SUPPORT_EMAIL}`}>Contact support</a>
+                <a href="#contact">Contact support</a>
               </li>
               <li>
-                <a href={EARLY_ACCESS_HREF}>Request early access</a>
-              </li>
-              <li>
-                <Link href={consoleHref}>{consoleLabel}</Link>
+                <a href={APK_DOWNLOAD_HREF} download="app-release.apk">
+                  Download Android APK
+                </a>
               </li>
             </ul>
           </nav>
 
           <div className={styles.col}>
             <h3>Get in touch</h3>
-            <a className={styles.mail} href={`mailto:${SUPPORT_EMAIL}`}>
-              {SUPPORT_EMAIL}
-            </a>
-            <p className={styles.small}>For owners, managers and tenants using Avail Rent.</p>
+            <ul className={styles.phones}>
+              {CONTACT_PHONES.map((phone) => (
+                <li key={phone}>
+                  <a href={`tel:+91${phone}`}>+91 {phone}</a>
+                </li>
+              ))}
+            </ul>
+            <p className={styles.small}>
+              For owners, managers and tenants using Avail Rent.
+            </p>
           </div>
         </div>
 
