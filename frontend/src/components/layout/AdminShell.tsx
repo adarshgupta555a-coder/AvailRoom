@@ -70,7 +70,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
         label: "Analytics",
         href: APP_ROUTES.ADMIN_ANALYTICS,
         icon: <AnalyticsOutlinedIcon fontSize="small" />,
-        requiredPermission: PERMISSIONS.ANALYTICS_READ,
       },
     ],
   },
